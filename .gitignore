@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Environment & Secrets
+.env
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Superpowers scratch
+.superpowers/
+
+# Eval generated artifacts (keep datasets)
+evals/results/
+
+# OS
+.DS_Store
