@@ -509,7 +509,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function mockFetchRoutes(handlers: {
   health?: () => Response | Promise<Response>;
-  inbox?: (url: URL) => Response | Promise<Response>;
+  inbox?: (url: URL, init?: RequestInit) => Response | Promise<Response>;
   benchmarks?: () => Response | Promise<Response>;
   action?: (url: URL, init?: RequestInit) => Response | Promise<Response>;
 }) {
@@ -523,7 +523,7 @@ function mockFetchRoutes(handlers: {
     }
     if (url.pathname === "/api/drift-inbox") {
       return handlers.inbox
-        ? handlers.inbox(url)
+        ? handlers.inbox(url, init)
         : jsonResponse(makeInboxResponse([NEEDS_REVIEW_ITEM, SUPERSEDED_ITEM, STALE_DRAFT_ITEM]));
     }
     if (url.pathname === "/api/benchmarks/latest") {
@@ -791,5 +791,72 @@ describe("TruthGraph Dashboard", () => {
 
     await user.click(await screen.findByRole("button", { name: "Benchmark scorecard" }));
     expect(await screen.findByText("Benchmark results file is unreadable")).toBeInTheDocument();
+  });
+
+  it("ignores out-of-order inbox responses across rapid tab switches and shows updating cue", async () => {
+    const user = userEvent.setup();
+    let resolveNeedsReview!: (res: Response) => void;
+    let resolveStale!: (res: Response) => void;
+    let needsReviewSignal: AbortSignal | undefined;
+
+    const allItems = [NEEDS_REVIEW_ITEM, SUPERSEDED_ITEM, STALE_DRAFT_ITEM];
+    mockFetchRoutes({
+      inbox: (url, init) => {
+        const status = url.searchParams.get("status");
+        if (status === "needs_review") {
+          needsReviewSignal = init?.signal ?? undefined;
+          return new Promise<Response>((resolve) => {
+            resolveNeedsReview = resolve;
+          });
+        }
+        if (status === "stale") {
+          return new Promise<Response>((resolve) => {
+            resolveStale = resolve;
+          });
+        }
+        return jsonResponse(makeInboxResponse(allItems));
+      },
+    });
+
+    render(<App />);
+    await screen.findByText("How do I configure Pydantic field validation?");
+
+    await user.click(screen.getByRole("tab", { name: /Needs review/i }));
+    expect(await screen.findByText("Updating")).toBeInTheDocument();
+    const listEl = screen.getByText("How do I configure Pydantic field validation?").closest("[aria-busy]");
+    expect(listEl).toHaveAttribute("aria-busy", "true");
+    expect(listEl).toHaveClass("opacity-60");
+
+    // Switch quickly to Stale before Needs review resolves
+    await user.click(screen.getByRole("tab", { name: /Stale/i }));
+    expect(needsReviewSignal?.aborted).toBe(true);
+
+    // Resolve newer Stale response first
+    resolveStale(
+      jsonResponse({
+        ...makeInboxResponse(allItems),
+        total: 1,
+        items: [STALE_DRAFT_ITEM],
+      })
+    );
+    expect(await screen.findByText(/ConfigDict\(orm_mode=True\)/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText("How do I configure Pydantic field validation?")).not.toBeInTheDocument();
+      expect(screen.queryByText("Updating")).not.toBeInTheDocument();
+    });
+
+    // Resolve slower, superseded Needs review response afterward — must NOT overwrite Stale view
+    resolveNeedsReview(
+      jsonResponse({
+        ...makeInboxResponse(allItems),
+        total: 1,
+        items: [NEEDS_REVIEW_ITEM],
+      })
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/ConfigDict\(orm_mode=True\)/)).toBeInTheDocument();
+    });
+    expect(screen.queryByText("How do I configure Pydantic field validation?")).not.toBeInTheDocument();
+    expect(screen.queryByText("Updating")).not.toBeInTheDocument();
   });
 });

@@ -181,35 +181,46 @@ export function DriftInbox({
         </p>
       </header>
 
-      <div
-        role="tablist"
-        aria-label="Filter answers by status"
-        className="flex flex-wrap items-center gap-1 border-b border-hairline"
-      >
-        {STATUS_TABS.map((tab) => {
-          const isActive = activeStatus === tab.key;
-          const count =
-            tab.key === "all" ? allCount : (countsByStatus[tab.key] ?? 0);
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => onStatusChange(tab.key)}
-              className={`inline-flex h-9 items-center gap-2 border-b-2 px-3 text-[13px] transition-colors ${
-                isActive
-                  ? "border-accent font-medium text-ink"
-                  : "border-transparent text-ink-secondary hover:bg-raised hover:text-ink"
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span className="font-mono text-xs text-ink-muted tabular-nums">
-                {count}
-              </span>
-            </button>
-          );
-        })}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline">
+        <div
+          role="tablist"
+          aria-label="Filter answers by status"
+          className="flex flex-wrap items-center gap-1"
+        >
+          {STATUS_TABS.map((tab) => {
+            const isActive = activeStatus === tab.key;
+            const count =
+              tab.key === "all" ? allCount : (countsByStatus[tab.key] ?? 0);
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => onStatusChange(tab.key)}
+                className={`inline-flex h-9 items-center gap-2 border-b-2 px-3 text-[13px] transition-colors ${
+                  isActive
+                    ? "border-accent font-medium text-ink"
+                    : "border-transparent text-ink-secondary hover:bg-raised hover:text-ink"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span className="font-mono text-xs text-ink-muted tabular-nums">
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {loading && data && (
+          <span
+            role="status"
+            aria-live="polite"
+            className="pr-2 font-mono text-xs text-ink-muted"
+          >
+            Updating
+          </span>
+        )}
       </div>
 
       {error && (
@@ -244,7 +255,10 @@ export function DriftInbox({
         </div>
       )}
 
-      <div className="space-y-8">
+      <div
+        aria-busy={loading}
+        className={`space-y-8 transition-opacity ${loading && data ? "opacity-60" : "opacity-100"}`}
+      >
         {groups.map((group) => (
           <div key={group.key} className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

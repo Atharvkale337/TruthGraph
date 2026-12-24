@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BarChart3, Inbox, RefreshCw } from "lucide-react";
 import {
   approveCandidate,
@@ -28,6 +28,8 @@ export default function App() {
   const [inbox, setInbox] = useState<DriftInboxResponse | null>(null);
   const [inboxLoading, setInboxLoading] = useState(true);
   const [inboxError, setInboxError] = useState<string | null>(null);
+  const inboxRequestIdRef = useRef(0);
+  const inboxAbortRef = useRef<AbortController | null>(null);
 
   const [benchmark, setBenchmark] = useState<BenchmarkReport | null>(null);
   const [benchmarkLoading, setBenchmarkLoading] = useState(true);
@@ -49,19 +51,39 @@ export default function App() {
   }, []);
 
   const loadInbox = useCallback(async (statusKey: string) => {
+    inboxAbortRef.current?.abort();
+    const controller = new AbortController();
+    inboxAbortRef.current = controller;
+    const requestId = inboxRequestIdRef.current + 1;
+    inboxRequestIdRef.current = requestId;
+
     setInboxLoading(true);
     setInboxError(null);
     try {
       const next = await fetchDriftInbox(
-        statusKey === "all" ? undefined : statusKey
+        statusKey === "all" ? undefined : statusKey,
+        undefined,
+        controller.signal
       );
+      if (requestId !== inboxRequestIdRef.current || controller.signal.aborted) {
+        return;
+      }
       setInbox(next);
     } catch (err) {
+      if (
+        requestId !== inboxRequestIdRef.current ||
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === "AbortError")
+      ) {
+        return;
+      }
       setInboxError(
         err instanceof Error ? err.message : "Failed to load drift inbox"
       );
     } finally {
-      setInboxLoading(false);
+      if (requestId === inboxRequestIdRef.current && !controller.signal.aborted) {
+        setInboxLoading(false);
+      }
     }
   }, []);
 
@@ -87,6 +109,9 @@ export default function App() {
 
   useEffect(() => {
     void loadInbox(activeStatus);
+    return () => {
+      inboxAbortRef.current?.abort();
+    };
   }, [activeStatus, loadInbox]);
 
   const handleRefresh = useCallback(() => {

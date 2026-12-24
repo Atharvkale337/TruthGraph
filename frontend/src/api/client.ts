@@ -297,14 +297,16 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function fetchDriftInbox(
   status?: string,
-  sourceId?: string
+  sourceId?: string,
+  signal?: AbortSignal
 ): Promise<DriftInboxResponse> {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
   if (sourceId) params.set("source_id", sourceId);
   const query = params.toString();
   return requestJson<DriftInboxResponse>(
-    query ? `/api/drift-inbox?${query}` : "/api/drift-inbox"
+    query ? `/api/drift-inbox?${query}` : "/api/drift-inbox",
+    signal ? { signal } : undefined
   );
 }
 
