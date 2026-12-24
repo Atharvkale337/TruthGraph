@@ -21,11 +21,12 @@ from sqlalchemy import (
     Uuid,
 )
 from sqlalchemy.dialects import postgresql
+from sqlalchemy.dialects.postgresql.operators import OVERLAP
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.sql.elements import ColumnElement
 
 from truthgraph.db.session import Base
-from truthgraph.domain.state_machine import AnswerStatus
 
 EMBEDDING_DIM = 384
 
@@ -57,6 +58,11 @@ class StringArrayType(TypeDecorator[list[str]]):
 
     impl = JSON
     cache_ok = True
+
+    class comparator_factory(TypeDecorator.Comparator[list[str]]):
+        def overlap(self, other: Any) -> ColumnElement[bool]:
+            """Match rows sharing at least one array element (PostgreSQL `&&`)."""
+            return self.operate(OVERLAP, other, result_type=Boolean)
 
     def load_dialect_impl(self, dialect: Dialect) -> Any:
         if dialect.name == "postgresql":
@@ -105,6 +111,11 @@ class EmbeddingVectorType(TypeDecorator[list[float]]):
 
     impl = JSON
     cache_ok = True
+
+    class comparator_factory(TypeDecorator.Comparator[list[float]]):
+        def cosine_distance(self, other: Any) -> ColumnElement[float]:
+            """Compute pgvector cosine distance (PostgreSQL `<=>`)."""
+            return self.op("<=>", return_type=Float)(other)
 
     def __init__(self, dim: int = EMBEDDING_DIM) -> None:
         super().__init__()
@@ -277,9 +288,7 @@ class Answer(Base):
     )
     as_of_version_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     answer_text: Mapped[str] = mapped_column(Text, nullable=False)
-    status: Mapped[str] = mapped_column(
-        String(32), nullable=False, default=AnswerStatus.VERIFIED.value
-    )
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
     is_auto_repaired: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     parent_answer_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("answers.id", ondelete="SET NULL"), nullable=True

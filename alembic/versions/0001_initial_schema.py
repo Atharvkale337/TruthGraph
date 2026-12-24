@@ -226,12 +226,7 @@ def upgrade() -> None:
         ),
         sa.Column("as_of_version_id", sa.String(length=255), nullable=True),
         sa.Column("answer_text", sa.Text(), nullable=False),
-        sa.Column(
-            "status",
-            sa.String(length=32),
-            nullable=False,
-            server_default=sa.text("'verified'"),
-        ),
+        sa.Column("status", sa.String(length=32), nullable=False),
         sa.Column(
             "is_auto_repaired",
             sa.Boolean(),

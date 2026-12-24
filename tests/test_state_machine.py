@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, event, inspect, text
+from sqlalchemy import create_engine, event, inspect, select, text
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -210,6 +211,18 @@ def test_sqlite_metadata_create_all_and_constraints():
             session.flush()
         session.rollback()
 
+        # Verify answers.status has no default (fail-closed: caller must supply status)
+        omitted_status_answer = Answer(
+            artifact_type="qa",
+            question="Q?",
+            temporal_intent="current_state",
+            answer_text="A.",
+        )
+        session.add(omitted_status_answer)
+        with pytest.raises(IntegrityError):
+            session.flush()
+        session.rollback()
+
         # Verify 7-state CHECK constraint on answers.status
         bad_answer = Answer(
             artifact_type="qa",
@@ -375,6 +388,8 @@ def test_initial_alembic_migration_loads_and_emits_postgres_ddl(capsys):
     for state in EXPECTED_STATES:
         assert f"'{state}'" in sql_lower
     assert "unique (source_id, version_id)" in sql_lower
+    assert "status varchar(32) not null," in sql_lower
+    assert "default 'verified'" not in sql_lower
     assert "vector(384)" in sql_lower
     assert "tsvector" in sql_lower
     assert "using gin (tsv)" in sql_lower
@@ -389,3 +404,40 @@ def test_initial_alembic_migration_loads_and_emits_postgres_ddl(capsys):
     downgrade_sql = capsys.readouterr().out.lower()
     for table in EXPECTED_TABLES:
         assert f"drop table {table}" in downgrade_sql
+
+
+def test_typedecorator_comparators_compile_for_postgres():
+    assert hasattr(Section.embedding, "cosine_distance")
+    assert hasattr(Claim.embedding, "cosine_distance")
+    assert hasattr(Claim.entities, "overlap")
+    assert hasattr(Section.entities, "overlap")
+
+    pg_dialect = postgresql.dialect()
+    query_vec = [0.25] * 384
+
+    vec_stmt = select(Section.id).order_by(Section.embedding.cosine_distance(query_vec))
+    vec_sql = str(vec_stmt.compile(dialect=pg_dialect))
+    assert "sections.embedding <=> " in vec_sql
+
+    claim_vec_stmt = select(Claim.id).where(Claim.embedding.cosine_distance(query_vec) < 0.25)
+    claim_vec_sql = str(claim_vec_stmt.compile(dialect=pg_dialect))
+    assert "(claims.embedding <=> " in claim_vec_sql
+
+    overlap_stmt = select(Claim.id).where(Claim.entities.overlap(["FastAPI"]))
+    overlap_sql = str(overlap_stmt.compile(dialect=pg_dialect))
+    assert "claims.entities && " in overlap_sql
+
+    overlap_col_stmt = select(Claim.id).where(Claim.entities.overlap(Section.entities))
+    overlap_col_sql = str(overlap_col_stmt.compile(dialect=pg_dialect))
+    assert "claims.entities && sections.entities" in overlap_col_sql
+
+    # Also verify bindparam types resolve cleanly to Vector(384) and ARRAY(Text) on PostgreSQL
+    vec_compiled = vec_stmt.compile(dialect=pg_dialect)
+    assert len(vec_compiled.params) == 1
+    vec_param_name = next(iter(vec_compiled.binds))
+    assert vec_compiled.binds[vec_param_name].type.compile(dialect=pg_dialect) == "VECTOR(384)"
+
+    overlap_compiled = overlap_stmt.compile(dialect=pg_dialect)
+    assert len(overlap_compiled.params) == 1
+    overlap_param_name = next(iter(overlap_compiled.binds))
+    assert overlap_compiled.binds[overlap_param_name].type.compile(dialect=pg_dialect) == "TEXT[]"
