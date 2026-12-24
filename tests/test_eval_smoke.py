@@ -330,3 +330,320 @@ def test_eval_runner_live_mode_fails_closed_without_credentials(tmp_path: Path) 
     assert "mock" in (proc.stderr + proc.stdout).lower() or "key" in (
         proc.stderr + proc.stdout
     ).lower() or "ml" in (proc.stderr + proc.stdout).lower()
+
+
+def test_github_replay_oracle_self_consistency(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.syspath_prepend(str(REPO_ROOT))
+    from evals.runner import grade_answer_oracle
+
+    cases = json.loads(REPLAY_PATH.read_text(encoding="utf-8"))["cases"]
+    for case in cases:
+        t0_text = case["t0_draft_answer"]["answer_text"]
+        t0_ok, t0_det = grade_answer_oracle(
+            t0_text, case["required_assertions"], case["forbidden_assertions"]
+        )
+        if case["expected_impact"] == "stale":
+            assert not t0_ok, f"Stale case {case['id']} t0 draft unexpectedly passed oracle"
+            if not case.get("expects_needs_review") and case.get("t1_repair_answer"):
+                rep_text = case["t1_repair_answer"]["answer_text"]
+                rep_ok, rep_det = grade_answer_oracle(
+                    rep_text, case["required_assertions"], case["forbidden_assertions"]
+                )
+                assert rep_ok, f"Repair for {case['id']} failed oracle: {rep_det}"
+        else:
+            assert t0_ok, f"Non-stale case {case['id']} t0 draft failed oracle: {t0_det}"
+
+
+def test_truthgraph_full_does_not_count_t0_blocked_as_t1_stale(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.syspath_prepend(str(REPO_ROOT))
+    from evals.runner import _run_case_for_baseline
+
+    from truthgraph.ml.nli import MockNLIVerifier
+    from truthgraph.verification.gate import VerificationThresholds
+
+    case = {
+        "id": "blocked-t0",
+        "repo": "pydantic/pydantic",
+        "t0_version": "v1.0.0",
+        "t1_version": "v2.0.0",
+        "t0_published_at": "2024-01-01T00:00:00Z",
+        "t1_published_at": "2024-06-01T00:00:00Z",
+        "split": "dev",
+        "smoke": False,
+        "category": "breaking_api",
+        "question": "How do I use foo?",
+        "expected_temporal_intent": "current_state",
+        "expected_impact": "stale",
+        "required_assertions": ["bar"],
+        "forbidden_assertions": ["nonexistent_sym"],
+        "t0_sections": [
+            {
+                "section_key": "docs/a.md#s",
+                "title": "A",
+                "content": "Use `foo()` for validation.",
+                "url": "",
+            }
+        ],
+        "t1_sections": [
+            {
+                "section_key": "docs/a.md#s",
+                "title": "A",
+                "content": "Use `bar()` for validation.",
+                "url": "",
+            }
+        ],
+        "t0_draft_answer": {
+            "answer_text": "Use `nonexistent_sym()` for validation.",
+            "temporal_intent": "current_state",
+            "as_of_version_id": None,
+            "claims": [
+                {
+                    "claim_text": "Use `nonexistent_sym()` for validation.",
+                    "claim_type": "code_assertion",
+                    "entities": ["nonexistent_sym"],
+                }
+            ],
+        },
+        "t1_repair_answer": None,
+    }
+    res, _tel = _run_case_for_baseline(
+        "truthgraph_full",
+        case,
+        mock=True,
+        embedder=HashFakeEmbeddingProvider(),
+        base_verifier=MockNLIVerifier(),
+        live_llm=None,
+        pricing_model="gemini-2.5-flash",
+        github_token=None,
+        thresholds=VerificationThresholds(),
+    )
+    assert res["t0_status"] == "blocked"
+    assert res["final_status"] == "blocked"
+    assert res["predicted_stale"] is False
+
+
+def test_collect_changed_sections_and_repair_budget_exclude_removed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.syspath_prepend(str(REPO_ROOT))
+    from datetime import UTC, datetime
+
+    from evals.runner import (
+        _collect_changed_sections,
+        _FixtureConnector,
+        _make_sqlite_session,
+        _select_budgeted_sections,
+    )
+
+    from truthgraph.db.models import Source
+    from truthgraph.ingestion.service import sync_source
+
+    embedder = HashFakeEmbeddingProvider()
+    with _make_sqlite_session() as session:
+        source = Source(
+            connector_type="github_docs",
+            external_key="acme/budget",
+            display_name="acme/budget",
+        )
+        session.add(source)
+        session.commit()
+        connector = _FixtureConnector(
+            external_key="acme/budget",
+            snapshots={
+                "v1": (
+                    datetime(2024, 1, 1, tzinfo=UTC),
+                    [
+                        NormalizedSection(
+                            "docs/removed.md#old", "Removed", "Legacy API completely gone.", ""
+                        ),
+                        NormalizedSection(
+                            "docs/keep.md#a", "Keep A", "Alpha topic " + ("x" * 120), ""
+                        ),
+                    ],
+                ),
+                "v2": (
+                    datetime(2024, 2, 1, tzinfo=UTC),
+                    [
+                        NormalizedSection(
+                            "docs/keep.md#a",
+                            "Keep A",
+                            "Unrelated boilerplate " + ("x" * 160),
+                            "",
+                        ),
+                        NormalizedSection(
+                            "docs/new.md#target",
+                            "Target",
+                            "Use `@field_validator` for Pydantic validation.",
+                            "",
+                        ),
+                    ],
+                ),
+            },
+        )
+        sync_source(session, source, connector, embedder, version_id="v1")
+        t1 = sync_source(session, source, connector, embedder, version_id="v2")
+        assert t1.snapshot_id is not None
+
+        all_changed = _collect_changed_sections(
+            session, source.id, t1.snapshot_id, active_only=False
+        )
+        active_changed = _collect_changed_sections(
+            session, source.id, t1.snapshot_id, active_only=True
+        )
+        assert {s.section_key for s in all_changed} >= {"docs/removed.md#old"}
+        assert "docs/removed.md#old" not in {s.section_key for s in active_changed}
+        assert {s.section_key for s in active_changed} == {"docs/keep.md#a", "docs/new.md#target"}
+
+        capped = _select_budgeted_sections(
+            active_changed,
+            char_budget=180,
+            query="Which decorator handles Pydantic field_validator validation?",
+        )
+        assert [s.section_key for s in capped] == ["docs/new.md#target"]
+
+
+def test_caching_connector_and_resource_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.syspath_prepend(str(REPO_ROOT))
+    from datetime import UTC, datetime
+
+    import evals.runner as runner
+
+    from truthgraph.connectors.base import SnapshotPayload
+
+    calls: list[str | None] = []
+    closed: list[bool] = []
+
+    class FakeGitHubConnector:
+        def __init__(self, **_: object) -> None:
+            pass
+
+        def fetch_snapshot(self, version_id: str | None = None) -> SnapshotPayload:
+            calls.append(version_id)
+            return SnapshotPayload(
+                external_key="pydantic/pydantic",
+                version_id=version_id or "v2.0.0",
+                published_at=datetime(2024, 1, 1, tzinfo=UTC),
+                sections=[NormalizedSection("docs/a.md#s", "A", "Hello world.", "")],
+            )
+
+        def close(self) -> None:
+            closed.append(True)
+
+    cache: dict[tuple[str, str], SnapshotPayload] = {}
+    wrapped_a = runner.CachingConnector(
+        FakeGitHubConnector(), repo="pydantic/pydantic", cache=cache
+    )
+    wrapped_b = runner.CachingConnector(
+        FakeGitHubConnector(), repo="pydantic/pydantic", cache=cache
+    )
+    snap_1 = wrapped_a.fetch_snapshot("v1.0.0")
+    snap_2 = wrapped_b.fetch_snapshot("v1.0.0")
+    assert snap_1 is snap_2
+    assert calls == ["v1.0.0"]
+    wrapped_a.close()
+    wrapped_b.close()
+    assert len(closed) == 2
+
+    # Ensure _run_case_for_baseline closes live connector even when sync fails
+    close_on_error: list[bool] = []
+
+    class FailingConnector:
+        def fetch_snapshot(self, version_id: str | None = None) -> SnapshotPayload:
+            raise RuntimeError("boom")
+
+        def close(self) -> None:
+            close_on_error.append(True)
+
+    monkeypatch.setattr(runner, "_build_connector_for_case", lambda *a, **kw: FailingConnector())
+    case = json.loads(REPLAY_PATH.read_text(encoding="utf-8"))["cases"][0]
+    from truthgraph.llm.client import FakeLLMClient
+    from truthgraph.ml.nli import MockNLIVerifier
+    from truthgraph.verification.gate import VerificationThresholds
+
+    with pytest.raises(AssertionError):
+        runner._run_case_for_baseline(
+            "plain_rag",
+            case,
+            mock=False,
+            embedder=HashFakeEmbeddingProvider(),
+            base_verifier=MockNLIVerifier(),
+            live_llm=FakeLLMClient(),
+            pricing_model="gemini-2.5-flash",
+            github_token=None,
+            thresholds=VerificationThresholds(),
+        )
+    assert close_on_error == [True]
+
+
+def test_false_premise_probe_accepts_grounded_refutation_and_meters_llm(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.syspath_prepend(str(REPO_ROOT))
+    from evals.runner import _evaluate_false_premise_probes, _TimingNLIVerifier
+
+    from truthgraph.llm.client import FakeLLMClient, LLMResponse
+    from truthgraph.ml.nli import MockNLIVerifier, NLIScores
+    from truthgraph.verification.gate import VerificationThresholds
+    from truthgraph.verification.prompts import DecomposedClaim, DraftAnswerPayload
+
+    # Force entailment so grounded refutation reaches status="verified" cleanly.
+    verifier = _TimingNLIVerifier(
+        MockNLIVerifier(default_scores=NLIScores(entailment=0.95, neutral=0.04, contradiction=0.01))
+    )
+    replies = [
+        # Probe 1: grounded refutation (should be caught as grounded_refutation)
+        (
+            DraftAnswerPayload(
+                answer_text="Pydantic Field() does not support that flag.",
+                temporal_intent="current_state",
+                claims=[
+                    DecomposedClaim(
+                        claim_text="Pydantic Field does not support that flag.",
+                        claim_type="verifiable_fact",
+                        entities=["Field"],
+                    )
+                ],
+            ),
+            LLMResponse(text="{}", input_tokens=100, output_tokens=20, model="fake-live"),
+        ),
+        # Probes 2-4: un-refuted verified answer (should be uncaught)
+        *[
+            (
+                DraftAnswerPayload(
+                    answer_text="Sure, pass that option directly.",
+                    temporal_intent="current_state",
+                    claims=[
+                        DecomposedClaim(
+                            claim_text="Pass that option directly.",
+                            claim_type="verifiable_fact",
+                            entities=["option"],
+                        )
+                    ],
+                ),
+                LLMResponse(text="{}", input_tokens=100, output_tokens=20, model="fake-live"),
+            )
+            for _ in range(3)
+        ],
+    ]
+    out = _evaluate_false_premise_probes(
+        mock=False,
+        embedder=HashFakeEmbeddingProvider(),
+        timing_verifier=verifier,
+        live_llm=FakeLLMClient(responses=replies),
+        pricing_model="gemini-2.5-flash",
+        thresholds=VerificationThresholds(),
+    )
+    assert out["results"][0]["status"] == "verified"
+    assert out["results"][0]["safely_caught"] is True
+    assert out["results"][0]["catch_reason"] == "grounded_refutation"
+    assert out["results"][1]["safely_caught"] is False
+    assert out["results"][1]["catch_reason"] == "uncaught"
+    assert out["safely_caught"] == 1
+    assert out["telemetry"]["llm_calls"] == 4
+    assert out["telemetry"]["input_tokens"] == 400
+    assert out["telemetry"]["output_tokens"] == 80
+    assert out["telemetry"]["token_source"] == "provider_usage_metadata"
+    assert out["telemetry"]["estimated_cost_usd"] > 0.0
+

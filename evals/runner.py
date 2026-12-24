@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import random
 import re
@@ -27,6 +28,7 @@ from truthgraph.db.models import (
     Answer,
     Claim,
     ClaimEvidence,
+    InvalidationEvent,
     Section,
     SectionDiff,
     Snapshot,
@@ -114,6 +116,14 @@ _DOCS_PATH_BY_REPO: dict[str, str] = {
     "pydantic/pydantic": "docs",
     "fastapi/fastapi": "docs/en/docs",
 }
+
+_REFUTATION_CUE_RE = re.compile(
+    r"\b(?:does\s+not|do\s+not|not\s+supported|no\s+such|cannot|can't|isn't|aren't|"
+    r"doesn't|don't|unsupported|nonexistent|non-existent|not\s+available|"
+    r"not\s+present|not\s+documented|not\s+exist)\b",
+    re.IGNORECASE,
+)
+_RANK_TOKEN_RE = re.compile(r"@[A-Za-z_][A-Za-z0-9_.]*|--[A-Za-z0-9_-]+|[a-z0-9_]+")
 
 _BRUTE_FORCE_SYSTEM_PROMPT = (
     "You are a documentation drift checker.\n"
@@ -205,6 +215,43 @@ class _FixtureConnector:
             sections=list(sections),
             metadata={"fixture": True},
         )
+
+
+class CachingConnector:
+    """SourceConnector wrapper caching fetched snapshots by (repo, version_id) across runs."""
+
+    def __init__(
+        self,
+        inner: SourceConnector,
+        *,
+        repo: str,
+        cache: dict[tuple[str, str], SnapshotPayload],
+    ) -> None:
+        self._inner = inner
+        self._repo = repo
+        self._cache = cache
+
+    def fetch_snapshot(self, version_id: str | None = None) -> SnapshotPayload:
+        if version_id is not None:
+            key = (self._repo, version_id)
+            if key in self._cache:
+                return self._cache[key]
+        payload = self._inner.fetch_snapshot(version_id)
+        self._cache[(self._repo, payload.version_id)] = payload
+        if version_id is not None:
+            self._cache[(self._repo, version_id)] = payload
+        return payload
+
+    def close(self) -> None:
+        close_fn = getattr(self._inner, "close", None)
+        if callable(close_fn):
+            close_fn()
+
+    def __enter__(self) -> CachingConnector:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
 
 
 class _TimingNLIVerifier:
@@ -445,7 +492,11 @@ def _process_max_rss_mb() -> float:
 
 
 def _build_connector_for_case(
-    case: dict[str, Any], *, mock: bool, github_token: str | None
+    case: dict[str, Any],
+    *,
+    mock: bool,
+    github_token: str | None,
+    snapshot_cache: dict[tuple[str, str], SnapshotPayload] | None = None,
 ) -> SourceConnector:
     if mock:
         return _FixtureConnector(
@@ -462,12 +513,15 @@ def _build_connector_for_case(
             },
         )
     docs_path = _DOCS_PATH_BY_REPO.get(case["repo"], "docs")
-    return GitHubDocsConnector(
+    raw_connector = GitHubDocsConnector(
         repo=case["repo"],
         docs_path=docs_path,
         external_key=f"{case['repo']}::{case['id']}",
         token=github_token,
     )
+    if snapshot_cache is not None:
+        return CachingConnector(raw_connector, repo=case["repo"], cache=snapshot_cache)
+    return raw_connector
 
 
 def _build_live_dependencies() -> tuple[LLMClient, EmbeddingProvider, NLIVerifier, str, str]:
@@ -509,18 +563,45 @@ def _build_live_dependencies() -> tuple[LLMClient, EmbeddingProvider, NLIVerifie
     return llm, embedder, verifier, pricing_model, settings.embedding_model_name
 
 
-def _format_budgeted_docs(
-    sections: Sequence[RetrievedSection], char_budget: int = PROMPT_CHAR_BUDGET
-) -> str:
-    """Format sections using shared escaping while capping total context to `char_budget` chars."""
+def _select_budgeted_sections(
+    sections: Sequence[RetrievedSection],
+    char_budget: int = PROMPT_CHAR_BUDGET,
+    *,
+    query: str | None = None,
+) -> list[RetrievedSection]:
+    """Deterministically rank and cap sections to `char_budget` chars."""
+    if not sections:
+        return []
+    if query:
+        q_tokens = set(_RANK_TOKEN_RE.findall(query.lower()))
+
+        def _sort_key(sec: RetrievedSection) -> tuple[int, str, str]:
+            sec_tokens = set(_RANK_TOKEN_RE.findall(f"{sec.title} {sec.content}".lower()))
+            return (-len(q_tokens & sec_tokens), sec.section_key, str(sec.section_id))
+
+        ordered = sorted(sections, key=_sort_key)
+    else:
+        ordered = sorted(sections, key=lambda sec: (sec.section_key, str(sec.section_id)))
+
     selected: list[RetrievedSection] = []
     used = 0
-    for sec in sections:
+    for sec in ordered:
         block_len = len(sec.title) + len(sec.content) + 96
         if selected and used + block_len > char_budget:
             break
         selected.append(sec)
         used += block_len
+    return selected
+
+
+def _format_budgeted_docs(
+    sections: Sequence[RetrievedSection],
+    char_budget: int = PROMPT_CHAR_BUDGET,
+    *,
+    query: str | None = None,
+) -> str:
+    """Format deterministically selected sections with shared escaping and char budget."""
+    selected = _select_budgeted_sections(sections, char_budget, query=query)
     return format_source_documents(selected)
 
 
@@ -528,7 +609,10 @@ def _collect_changed_sections(
     session: Session,
     source_id: uuid.UUID,
     snapshot_id: uuid.UUID,
+    *,
+    active_only: bool = False,
 ) -> list[RetrievedSection]:
+    """Collect changed sections for a snapshot; `active_only=True` omits removed/stale rows."""
     diffs = list(
         session.scalars(
             select(SectionDiff).where(
@@ -541,17 +625,23 @@ def _collect_changed_sections(
         return []
     target_ids: list[uuid.UUID] = []
     for diff in diffs:
-        ids = diff.new_section_ids if diff.new_section_ids else diff.old_section_ids
+        if active_only:
+            ids = diff.new_section_ids if diff.diff_type != "removed" else ()
+        else:
+            ids = diff.new_section_ids if diff.new_section_ids else diff.old_section_ids
         for sid in ids or ():
             if sid not in target_ids:
                 target_ids.append(sid)
     if not target_ids:
         return []
-    rows = session.execute(
+    stmt = (
         select(Section, Snapshot.version_id)
         .join(Snapshot, Section.snapshot_id == Snapshot.id)
         .where(Section.id.in_(target_ids))
-    ).all()
+    )
+    if active_only:
+        stmt = stmt.where(Section.is_current.is_(True))
+    rows = session.execute(stmt).all()
     by_id: dict[uuid.UUID, RetrievedSection] = {
         sec.id: RetrievedSection(
             section_id=sec.id,
@@ -579,6 +669,7 @@ def _run_case_for_baseline(
     pricing_model: str,
     github_token: str | None,
     thresholds: VerificationThresholds,
+    snapshot_cache: dict[tuple[str, str], SnapshotPayload] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     handler = _CaseMockLLMHandler(case) if mock else None
     raw_llm: LLMClient = (
@@ -592,9 +683,19 @@ def _run_case_for_baseline(
         estimate_tokens_if_zero=mock,
     )
     timing_verifier = _TimingNLIVerifier(base_verifier)
-    connector = _build_connector_for_case(case, mock=mock, github_token=github_token)
 
-    with _make_sqlite_session() as session:
+    with contextlib.ExitStack() as stack:
+        connector = _build_connector_for_case(
+            case,
+            mock=mock,
+            github_token=github_token,
+            snapshot_cache=snapshot_cache,
+        )
+        close_fn = getattr(connector, "close", None)
+        if callable(close_fn):
+            stack.callback(close_fn)
+        session = stack.enter_context(_make_sqlite_session())
+
         source = Source(
             connector_type="github_docs",
             external_key=f"{case['repo']}::{case['id']}",
@@ -610,6 +711,7 @@ def _run_case_for_baseline(
             handler.phase = "t0"
 
         t0_mark = metered_llm.snapshot()
+        t0_status = "verified"
         if baseline == "plain_rag":
             t0_sections = retrieve_sections(session, case["question"], embedder, top_k=6)
             sys_p, usr_p = build_qa_prompt(case["question"], t0_sections)
@@ -635,6 +737,7 @@ def _run_case_for_baseline(
             )
             answer_text = answer_obj.answer_text
             temporal_intent = answer_obj.temporal_intent
+            t0_status = answer_obj.status
         t0_calls, t0_in, t0_out = metered_llm.delta_since(t0_mark)
 
         t1_sync = sync_source(session, source, connector, embedder, version_id=case["t1_version"])
@@ -645,7 +748,7 @@ def _run_case_for_baseline(
 
         t1_mark = metered_llm.snapshot()
         predicted_stale = False
-        final_status = "verified"
+        final_status = t0_status
         final_answer_text = answer_text
         auto_repaired = False
 
@@ -653,9 +756,13 @@ def _run_case_for_baseline(
             predicted_stale = False
         elif baseline == "brute_force_llm":
             assert answer_obj is not None
-            changed_secs = _collect_changed_sections(session, source.id, t1_sync.snapshot_id)
+            changed_secs = _select_budgeted_sections(
+                _collect_changed_sections(session, source.id, t1_sync.snapshot_id),
+                PROMPT_CHAR_BUDGET,
+                query=case["question"],
+            )
             if changed_secs:
-                docs_block = _format_budgeted_docs(changed_secs, PROMPT_CHAR_BUDGET)
+                docs_block = format_source_documents(changed_secs)
                 user_prompt = (
                     f"Existing answer (temporal_intent={temporal_intent}):\n"
                     f"{escape_untrusted_text(answer_text)}\n\n"
@@ -666,7 +773,14 @@ def _run_case_for_baseline(
                 )
                 if verdict.is_stale:
                     predicted_stale = True
-                    rep_sys, rep_usr = build_qa_prompt(case["question"], changed_secs)
+                    repair_secs = _select_budgeted_sections(
+                        _collect_changed_sections(
+                            session, source.id, t1_sync.snapshot_id, active_only=True
+                        ),
+                        PROMPT_CHAR_BUDGET,
+                        query=case["question"],
+                    )
+                    rep_sys, rep_usr = build_qa_prompt(case["question"], repair_secs)
                     repaired, _rmeta = metered_llm.generate_json(
                         rep_sys, rep_usr, DraftAnswerPayload
                     )
@@ -695,10 +809,14 @@ def _run_case_for_baseline(
                 )
                 if hit_by_lineage:
                     predicted_stale = True
-                    changed_secs = _collect_changed_sections(
-                        session, source.id, t1_sync.snapshot_id
+                    repair_secs = _select_budgeted_sections(
+                        _collect_changed_sections(
+                            session, source.id, t1_sync.snapshot_id, active_only=True
+                        ),
+                        PROMPT_CHAR_BUDGET,
+                        query=case["question"],
                     )
-                    rep_sys, rep_usr = build_qa_prompt(case["question"], changed_secs)
+                    rep_sys, rep_usr = build_qa_prompt(case["question"], repair_secs)
                     repaired, _rmeta = metered_llm.generate_json(
                         rep_sys, rep_usr, DraftAnswerPayload
                     )
@@ -717,7 +835,16 @@ def _run_case_for_baseline(
             )
             refreshed = session.get(Answer, answer_obj.id)
             assert refreshed is not None
-            if refreshed.status == "superseded":
+            has_invalidation = (
+                session.scalars(
+                    select(InvalidationEvent.id).where(
+                        InvalidationEvent.snapshot_id == t1_sync.snapshot_id,
+                        InvalidationEvent.answer_id == answer_obj.id,
+                    )
+                ).first()
+                is not None
+            )
+            if has_invalidation and refreshed.status == "superseded":
                 predicted_stale = True
                 child = session.scalars(
                     select(Answer)
@@ -728,7 +855,7 @@ def _run_case_for_baseline(
                     final_answer_text = child.answer_text
                     final_status = child.status
                 auto_repaired = True
-            elif refreshed.status in ("needs_review", "stale", "blocked"):
+            elif has_invalidation and refreshed.status in ("needs_review", "stale", "blocked"):
                 predicted_stale = True
                 final_status = refreshed.status
                 final_answer_text = refreshed.answer_text
@@ -755,6 +882,7 @@ def _run_case_for_baseline(
         "expected_stale": case["expected_impact"] == "stale",
         "predicted_stale": predicted_stale,
         "expects_needs_review": bool(case.get("expects_needs_review", False)),
+        "t0_status": t0_status,
         "final_status": final_status,
         "auto_repaired": auto_repaired,
         "oracle_passed": oracle_passed,
@@ -793,6 +921,7 @@ def _evaluate_baseline(
     thresholds: VerificationThresholds,
     n_resamples: int,
     seed: int,
+    snapshot_cache: dict[tuple[str, str], SnapshotPayload] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     if tracemalloc.is_tracing():
         tracemalloc.stop()
@@ -817,6 +946,7 @@ def _evaluate_baseline(
                 pricing_model=pricing_model,
                 github_token=github_token,
                 thresholds=thresholds,
+                snapshot_cache=snapshot_cache,
             )
             case_results.append(res)
             all_nli_latencies.extend(tel["nli_latencies_ms"])
@@ -993,6 +1123,7 @@ def _evaluate_t0_claim_suite(
     embedder: EmbeddingProvider,
     base_verifier: NLIVerifier,
     live_llm: LLMClient | None,
+    pricing_model: str = DEFAULT_PRICING_MODEL,
     thresholds: VerificationThresholds,
     n_resamples: int,
     seed: int,
@@ -1047,9 +1178,47 @@ def _evaluate_t0_claim_suite(
         }
         for subtype, st in sorted(subtype_stats.items())
     }
+    probes = _evaluate_false_premise_probes(
+        mock=mock,
+        embedder=embedder,
+        timing_verifier=timing_verifier,
+        live_llm=live_llm,
+        pricing_model=pricing_model,
+        thresholds=thresholds,
+    )
+    return {
+        "total_claims": len(claims),
+        "grounded_count": sum(1 for item in claims if item["expected_label"] == "grounded"),
+        "hallucinated_count": sum(1 for item in claims if item["expected_label"] == "hallucinated"),
+        "precision": round(precision, 4),
+        "recall": round(recall, 4),
+        "f1": round(f1, 4),
+        "bootstrap_ci": ci,
+        "verdict_counts": dict(sorted(verdict_counts.items())),
+        "subtype_breakdown": subtype_breakdown,
+        "nli_latency_ms": timing_verifier.summary(),
+        "end_to_end_false_premise_probes": probes,
+    }
 
-    # End-to-end false-premise probes executed through ask_verified().
+def _is_grounded_refutation(answer_text: str) -> bool:
+    """Return True when a verified answer explicitly refutes an unsupported false premise."""
+    return bool(_REFUTATION_CUE_RE.search(answer_text))
+
+
+def _evaluate_false_premise_probes(
+    *,
+    mock: bool,
+    embedder: EmbeddingProvider,
+    timing_verifier: _TimingNLIVerifier,
+    live_llm: LLMClient | None,
+    pricing_model: str,
+    thresholds: VerificationThresholds,
+) -> dict[str, Any]:
+    """Run end-to-end false-premise probes through ask_verified() with metered LLM telemetry."""
     probe_results: list[dict[str, Any]] = []
+    total_calls = total_in = total_out = 0
+    used_estimated = False
+
     for probe in _FALSE_PREMISE_PROBES:
         with _make_sqlite_session() as session:
             source = Source(
@@ -1067,7 +1236,7 @@ def _evaluate_t0_claim_suite(
             )
             sync_source(session, source, connector, embedder, version_id="v1")
             if mock:
-                probe_llm: LLMClient = FakeLLMClient(
+                raw_probe_llm: LLMClient = FakeLLMClient(
                     responses=[
                         DraftAnswerPayload(
                             answer_text=probe["mock_claim"],
@@ -1084,7 +1253,12 @@ def _evaluate_t0_claim_suite(
                     ]
                 )
             else:
-                probe_llm = _require_llm(live_llm)
+                raw_probe_llm = _require_llm(live_llm)
+            probe_llm = _MeteredLLMClient(
+                raw_probe_llm,
+                pricing_model=pricing_model,
+                estimate_tokens_if_zero=mock,
+            )
             ans = ask_verified(
                 session,
                 probe["question"],
@@ -1095,34 +1269,46 @@ def _evaluate_t0_claim_suite(
                 thresholds=thresholds,
                 top_k=3,
             )
-            blocked_or_review = ans.status in ("blocked", "needs_review")
+            total_calls += probe_llm.calls
+            total_in += probe_llm.input_tokens
+            total_out += probe_llm.output_tokens
+            used_estimated = used_estimated or probe_llm.used_estimated
+
+            if ans.status in ("blocked", "needs_review"):
+                safely_caught = True
+                catch_reason = ans.status
+            elif ans.status == "verified" and _is_grounded_refutation(ans.answer_text):
+                safely_caught = True
+                catch_reason = "grounded_refutation"
+            else:
+                safely_caught = False
+                catch_reason = "uncaught"
+
             probe_results.append(
                 {
                     "id": probe["id"],
                     "question": probe["question"],
                     "status": ans.status,
-                    "safely_caught": blocked_or_review,
+                    "safely_caught": safely_caught,
+                    "catch_reason": catch_reason,
                 }
             )
 
     caught = sum(1 for item in probe_results if item["safely_caught"])
     return {
-        "total_claims": len(claims),
-        "grounded_count": sum(1 for item in claims if item["expected_label"] == "grounded"),
-        "hallucinated_count": sum(1 for item in claims if item["expected_label"] == "hallucinated"),
-        "precision": round(precision, 4),
-        "recall": round(recall, 4),
-        "f1": round(f1, 4),
-        "bootstrap_ci": ci,
-        "verdict_counts": dict(sorted(verdict_counts.items())),
-        "subtype_breakdown": subtype_breakdown,
-        "nli_latency_ms": timing_verifier.summary(),
-        "end_to_end_false_premise_probes": {
-            "total": len(probe_results),
-            "safely_caught": caught,
-            "catch_rate": round(caught / len(probe_results), 4) if probe_results else 0.0,
-            "results": probe_results,
+        "total": len(probe_results),
+        "safely_caught": caught,
+        "catch_rate": round(caught / len(probe_results), 4) if probe_results else 0.0,
+        "telemetry": {
+            "llm_calls": total_calls,
+            "input_tokens": total_in,
+            "output_tokens": total_out,
+            "estimated_cost_usd": _compute_cost_usd(total_in, total_out, pricing_model),
+            "token_source": (
+                "estimated_chars_div_4_mock" if used_estimated else "provider_usage_metadata"
+            ),
         },
+        "results": probe_results,
     }
 
 
@@ -1317,6 +1503,7 @@ def run_benchmark(
         embedder=embedder,
         base_verifier=verifier,
         live_llm=live_llm,
+        pricing_model=pricing_model,
         thresholds=thresholds,
         n_resamples=n_resamples,
         seed=seed,
@@ -1325,6 +1512,7 @@ def run_benchmark(
     baselines: dict[str, dict[str, Any]] = {}
     all_case_results: dict[str, list[dict[str, Any]]] = {}
     token_sources: set[str] = set()
+    snapshot_cache: dict[tuple[str, str], SnapshotPayload] | None = None if mock else {}
     for baseline in BASELINE_ORDER:
         summary, case_results = _evaluate_baseline(
             baseline,
@@ -1338,6 +1526,7 @@ def run_benchmark(
             thresholds=thresholds,
             n_resamples=n_resamples,
             seed=seed,
+            snapshot_cache=snapshot_cache,
         )
         baselines[baseline] = summary
         all_case_results[baseline] = case_results

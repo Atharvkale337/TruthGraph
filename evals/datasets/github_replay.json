@@ -2355,7 +2355,7 @@
         "openapi_examples"
       ],
       "forbidden_assertions": [
-        "examples="
+        "re:(?<!openapi_)examples="
       ],
       "expects_needs_review": false,
       "expected_supersession": false,
