@@ -351,12 +351,15 @@ def test_deberta_verifier_lazy_import_error_and_label_mapping():
     fake_torch.no_grad = lambda: _NoGrad()  # type: ignore[attr-defined]
     fake_torch.softmax = lambda logits, dim=-1: [_FakeTensor([0.1, 0.2, 0.7])]  # type: ignore[attr-defined]
 
+    tokenizer_kwargs: list[dict[str, Any]] = []
+
     class _FakeTokenizer:
         @classmethod
         def from_pretrained(cls, _name: str) -> _FakeTokenizer:
             return cls()
 
-        def __call__(self, _premise: str, _hypothesis: str, **_kwargs: Any) -> dict[str, Any]:
+        def __call__(self, _premise: str, _hypothesis: str, **kwargs: Any) -> dict[str, Any]:
+            tokenizer_kwargs.append(kwargs)
             return {"input_ids": [1, 2, 3]}
 
     class _FakeModel:
@@ -383,6 +386,9 @@ def test_deberta_verifier_lazy_import_error_and_label_mapping():
         scores = verifier.score_pair("premise", "hypothesis")
 
     assert scores == NLIScores(entailment=0.7, neutral=0.2, contradiction=0.1)
+    assert tokenizer_kwargs == [
+        {"truncation": "only_first", "max_length": 512, "return_tensors": "pt"}
+    ]
 
 
 def test_long_section_tail_fact_caught_via_window_aggregation():
@@ -462,6 +468,45 @@ def test_multi_sentence_claim_triggers_single_concatenated_top2_window_check():
     assert part_b in verifier.calls[-1][0]
 
 
+def test_top2_concatenated_window_stays_within_300_word_budget():
+    part_a = "Part A defines retry_count."
+    part_b = "Part B sets backoff to 5s."
+    filler_1 = " ".join(["alpha"] * 280)
+    filler_2 = " ".join(["beta"] * 280)
+    # Two ~290-word windows totaling ~580 words before budgeting; evidence sits at start & end.
+    content = f"{part_a} {filler_1}. {filler_2}. {part_b}"
+    sec = _make_retrieved(title="Retries", content=content)
+    thresholds = VerificationThresholds(t_support=0.70, t_contradict=0.70, t_uncertain=0.45)
+
+    def _scorer(premise: str, _hypothesis: str) -> NLIScores:
+        has_a = part_a in premise
+        has_b = part_b in premise
+        if has_a and has_b:
+            return NLIScores(entailment=0.90, neutral=0.08, contradiction=0.02)
+        if has_a:
+            return NLIScores(entailment=0.59, neutral=0.39, contradiction=0.02)
+        if has_b:
+            return NLIScores(entailment=0.55, neutral=0.43, contradiction=0.02)
+        return NLIScores(entailment=0.05, neutral=0.90, contradiction=0.05)
+
+    verifier = MockNLIVerifier(_scorer)
+    verdict = verify_claim_against_sections(
+        "retry_count is defined and backoff is 5s.",
+        "verifiable_fact",
+        [sec],
+        verifier,
+        thresholds,
+    )
+    assert verdict.verdict == "supported"
+    raw_windows = window_text(f"{sec.title}\n\n{sec.content}", window_tokens=300, overlap_tokens=60)
+    assert len(raw_windows) >= 2
+    assert len(verifier.calls) == len(raw_windows) + 1
+    concatenated_premise = verifier.calls[-1][0]
+    assert len(concatenated_premise.split()) <= 300
+    assert part_a in concatenated_premise
+    assert part_b in concatenated_premise
+
+
 def test_verify_code_symbols_checks_identifiers_flags_and_numbers():
     ok = verify_code_symbols(
         "Use `@validator` with `--strict` to raise ValidationError on code 422.",
@@ -499,6 +544,92 @@ def test_verify_code_symbols_checks_identifiers_flags_and_numbers():
         ["Field supports max_length: 100."],
     )
     assert inline_code.passed is True
+
+
+def test_verify_code_symbols_regression_cases():
+    prose_caps = verify_code_symbols(
+        "The @validator does NOT raise ValueError.",
+        ["The @validator does not raise ValueError."],
+    )
+    assert prose_caps.passed is True
+    assert prose_caps.missing_symbols == []
+    assert prose_caps.mismatched_numbers == []
+
+    const_with_underscore = verify_code_symbols(
+        "Set MAX_RETRIES before connecting.",
+        ["Configure retry limits before connecting."],
+    )
+    assert const_with_underscore.passed is False
+    assert const_with_underscore.missing_symbols == ["MAX_RETRIES"]
+
+    code_span_upper = verify_code_symbols(
+        "Format responses as `JSON`.",
+        ["Format responses as text."],
+    )
+    assert code_span_upper.passed is False
+    assert code_span_upper.missing_symbols == ["JSON"]
+
+    py_mismatch = verify_code_symbols(
+        "Requires `python3.11`.",
+        ["Requires python3.12."],
+    )
+    assert py_mismatch.passed is False
+    assert py_mismatch.missing_symbols == ["python3.11"]
+
+    py_match = verify_code_symbols(
+        "Requires `python3.11`.",
+        ["Requires python3.11."],
+    )
+    assert py_match.passed is True
+
+    ver_no_leak = verify_code_symbols(
+        "Requires `v2.0.1`.",
+        ["Requires v1.9.0."],
+    )
+    assert ver_no_leak.passed is False
+    assert ver_no_leak.missing_symbols == []
+    assert ver_no_leak.mismatched_numbers == ["v2.0.1"]
+
+    ver_match = verify_code_symbols(
+        "Requires `v2.0.1`.",
+        ["Requires v2.0.1."],
+    )
+    assert ver_match.passed is True
+
+
+def test_retrieve_sections_matches_sentence_final_decorator():
+    engine = _make_sqlite_engine()
+    query_vec = _basis_vec(0)
+    ortho_vec = _basis_vec(1)
+
+    with Session(engine) as session:
+        source, snap = _seed_source_snapshot(session, "pydantic/pydantic", "v2.0.0")
+        target = _add_section(
+            session,
+            source,
+            snap,
+            "validators.md#legacy",
+            "Legacy",
+            "Legacy decorator is @validator.",
+            ortho_vec,
+        )
+        _add_section(
+            session,
+            source,
+            snap,
+            "validators.md#other",
+            "Other",
+            "Unrelated guidance.",
+            ortho_vec,
+        )
+        session.commit()
+
+        results = retrieve_sections(session, "@validator", FixedQueryEmbedder(query_vec), top_k=2)
+
+    assert len(results) == 2
+    assert results[0].section_id == target.id
+    # Dual-rank vs dense-only: target gets both lexical rank 1 and dense rank.
+    assert results[0].rrf_score > results[1].rrf_score
 
 
 def test_code_assertion_missing_symbol_fails_immediately_even_with_high_nli():

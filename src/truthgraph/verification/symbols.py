@@ -12,10 +12,11 @@ _VERSION_SPAN_RE = re.compile(
 )
 _NUMBER_FULL_RE = re.compile(r"^-?\d+(?:\.\d+)?[A-Za-z]*$")
 _INLINE_IDENT_RE = re.compile(
-    r"@[A-Za-z_][A-Za-z0-9_.]*"
+    r"@[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*"
     r"|--[A-Za-z][A-Za-z0-9_-]*"
-    r"|[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*"
+    r"|[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)*"
 )
+_PURE_UPPER_WORD_RE = re.compile(r"^[A-Z]+$")
 _TRIVIAL_CODE_WORDS = frozenset(keyword.kwlist) | frozenset(
     {
         "self",
@@ -73,16 +74,20 @@ def _token_pattern(token: str) -> re.Pattern[str]:
 def _extract_required_tokens(claim_text: str) -> tuple[list[str], list[str]]:
     raw_tokens = extract_code_and_numeric_tokens(claim_text)
     expanded: dict[str, None] = {}
+    code_span_tokens: set[str] = set()
     for tok in sorted(raw_tokens):
         if tok.startswith("code:"):
             inner = tok[5:]
             for sub in sorted(extract_code_and_numeric_tokens(inner)):
                 if not sub.startswith("code:"):
                     expanded.setdefault(sub, None)
-            for match in _INLINE_IDENT_RE.finditer(inner):
+                    code_span_tokens.add(sub)
+            inner_no_versions = _VERSION_SPAN_RE.sub(" ", inner)
+            for match in _INLINE_IDENT_RE.finditer(inner_no_versions):
                 ident = match.group(0).strip(".")
                 if len(ident) >= 2 and ident not in _TRIVIAL_CODE_WORDS:
                     expanded.setdefault(ident, None)
+                    code_span_tokens.add(ident)
         else:
             expanded.setdefault(tok, None)
 
@@ -98,6 +103,9 @@ def _extract_required_tokens(claim_text: str) -> tuple[list[str], list[str]]:
             # Skip digits originating only inside an already-tracked version (e.g. v2.0.1).
             if _token_pattern(tok).search(claim_without_versions):
                 numbers.append(tok)
+        elif tok not in code_span_tokens and _PURE_UPPER_WORD_RE.fullmatch(tok):
+            # Skip plain uppercase prose words/acronyms (e.g. NOT, OR, JSON, HTTP) outside code.
+            continue
         else:
             symbols.append(tok)
     return symbols, numbers

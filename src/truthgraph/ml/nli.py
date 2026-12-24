@@ -183,7 +183,7 @@ class DebertaNLIVerifier:
         encoded = self._tokenizer(
             premise,
             hypothesis,
-            truncation=True,
+            truncation="only_first",
             max_length=512,
             return_tensors="pt",
         )

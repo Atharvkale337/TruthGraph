@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass
 from typing import Literal
@@ -9,6 +10,11 @@ from truthgraph.retrieval.hybrid import RetrievedSection
 from truthgraph.verification.symbols import verify_code_symbols
 
 VerdictLabel = Literal["supported", "contradicted", "uncertain", "unsupported", "conflicting"]
+
+_SINGLE_WINDOW_TOKENS = 300
+_SINGLE_WINDOW_OVERLAP = 60
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n+")
+_WORD_RE = re.compile(r"[a-z0-9_@.-]+")
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +49,50 @@ class ClaimVerdict:
     conflicting_section_ids: list[uuid.UUID]
 
 
+def _trim_window_for_pair(window: str, claim_text: str, max_words: int) -> str:
+    words = window.split()
+    if len(words) <= max_words:
+        return window
+    claim_tokens = set(_WORD_RE.findall(claim_text.lower()))
+    sentences = [
+        piece.strip() for piece in _SENTENCE_SPLIT_RE.split(window.strip()) if piece.strip()
+    ]
+    if len(sentences) <= 1:
+        return " ".join(words[:max_words])
+
+    scored: list[tuple[int, int, str, int]] = []
+    for idx, sent in enumerate(sentences):
+        sent_tokens = set(_WORD_RE.findall(sent.lower()))
+        overlap = len(sent_tokens & claim_tokens)
+        scored.append((overlap, idx, sent, len(sent.split())))
+
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    chosen: list[tuple[int, str]] = []
+    used_words = 0
+    for _overlap, idx, sent, sent_len in scored:
+        if used_words + sent_len <= max_words:
+            chosen.append((idx, sent))
+            used_words += sent_len
+    if not chosen:
+        return " ".join(scored[0][2].split()[:max_words])
+    chosen.sort(key=lambda item: item[0])
+    return " ".join(sent for _, sent in chosen)
+
+
+def _budget_pair_windows(first: str, second: str, claim_text: str) -> tuple[str, str]:
+    len1 = len(first.split())
+    len2 = len(second.split())
+    if len1 + len2 <= _SINGLE_WINDOW_TOKENS:
+        return first, second
+    half = _SINGLE_WINDOW_TOKENS // 2
+    cap1 = half if len2 >= half else _SINGLE_WINDOW_TOKENS - len2
+    cap2 = half if len1 >= half else _SINGLE_WINDOW_TOKENS - len1
+    return (
+        _trim_window_for_pair(first, claim_text, cap1),
+        _trim_window_for_pair(second, claim_text, cap2),
+    )
+
+
 def _score_section(
     section: RetrievedSection,
     claim_text: str,
@@ -52,7 +102,11 @@ def _score_section(
     full_text = (
         f"{section.title}\n\n{section.content}".strip() if section.title else section.content
     )
-    windows = window_text(full_text, window_tokens=300, overlap_tokens=60)
+    windows = window_text(
+        full_text,
+        window_tokens=_SINGLE_WINDOW_TOKENS,
+        overlap_tokens=_SINGLE_WINDOW_OVERLAP,
+    )
     if not windows:
         return 0.0, 0.0
 
@@ -65,11 +119,14 @@ def _score_section(
         best_contra = max(best_contra, scores.contradiction)
         scored_windows.append((idx, scores.entailment, window))
 
-    # One concatenated top-2-window pass for multi-sentence claims split across windows.
+    # One budgeted concatenated top-2-window pass for multi-sentence claims split across windows.
     if best_entail < thresholds.t_support and len(scored_windows) >= 2:
         top_two = sorted(scored_windows, key=lambda item: (-item[1], item[0]))[:2]
         top_two.sort(key=lambda item: item[0])
-        concatenated = "\n\n".join(item[2] for item in top_two)
+        trimmed_first, trimmed_second = _budget_pair_windows(
+            top_two[0][2], top_two[1][2], claim_text
+        )
+        concatenated = f"{trimmed_first}\n\n{trimmed_second}"
         pair_scores = verifier.score_pair(concatenated, claim_text)
         best_entail = max(best_entail, pair_scores.entailment)
         best_contra = max(best_contra, pair_scores.contradiction)
