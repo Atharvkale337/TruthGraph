@@ -810,3 +810,50 @@ def test_three_zone_thresholding_and_empty_sections():
     assert empty.verdict == "unsupported"
     assert empty.best_entailment == 0.0
     assert empty.best_contradiction == 0.0
+
+
+def test_verifiable_fact_fails_on_mismatched_numeric_or_explicit_symbol():
+    sec = _make_retrieved(content="Defaults to timeout=300ms in v2.0.")
+    always_entail = MockNLIVerifier(
+        default_scores=NLIScores(entailment=0.95, neutral=0.04, contradiction=0.01)
+    )
+    thresholds = VerificationThresholds(t_support=0.70, t_contradict=0.70, t_uncertain=0.45)
+
+    wrong_num = verify_claim_against_sections(
+        "Defaults to timeout=500ms in v2.0.",
+        "verifiable_fact",
+        [sec],
+        always_entail,
+        thresholds,
+    )
+    assert wrong_num.verdict == "unsupported"
+    assert wrong_num.evidence_matches == []
+
+    wrong_version = verify_claim_against_sections(
+        "Defaults to timeout=300ms in v3.0.",
+        "verifiable_fact",
+        [sec],
+        always_entail,
+        thresholds,
+    )
+    assert wrong_version.verdict == "unsupported"
+    assert wrong_version.evidence_matches == []
+
+    wrong_symbol = verify_claim_against_sections(
+        "Defaults to `fake_timeout_option` in v2.0.",
+        "verifiable_fact",
+        [sec],
+        always_entail,
+        thresholds,
+    )
+    assert wrong_symbol.verdict == "unsupported"
+    assert wrong_symbol.evidence_matches == []
+
+    matching = verify_claim_against_sections(
+        "Defaults to timeout=300ms in v2.0.",
+        "verifiable_fact",
+        [sec],
+        always_entail,
+        thresholds,
+    )
+    assert matching.verdict == "supported"

@@ -43,6 +43,9 @@ class SourceCreateRequest(BaseModel):
         cleaned = _strip_required(value)
         if not _GITHUB_REPO_RE.match(cleaned):
             raise ValueError("external_key must be in 'owner/repo' format")
+        owner, repo = cleaned.split("/", 1)
+        if owner in (".", "..") or repo in (".", ".."):
+            raise ValueError("external_key must not use '.' or '..' path segments")
         return cleaned
 
     @field_validator("display_name")

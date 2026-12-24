@@ -1328,11 +1328,11 @@ def test_resume_skips_answer_auto_repaired_by_same_snapshot() -> None:
         ans_second, _ = _add_verified_answer(
             session,
             question="What is the second limit note?",
-            answer_text="Limit is 10 (second).",
-            claim_text="Limit is 10 second.",
+            answer_text="Limit applies to the second tier.",
+            claim_text="Limit applies to the second tier.",
             claim_type="verifiable_fact",
             evidence_sections=[sec_v1],
-            embedding=embedder.embed_texts(["Limit is 10 second."])[0],
+            embedding=embedder.embed_texts(["Limit applies to the second tier."])[0],
         )
 
         v2 = _create_snapshot(session, src, "v2", parent_snapshot_id=v1.id, impact_status="pending")
@@ -1747,4 +1747,165 @@ def test_as_of_version_correction_repair_excludes_v1_and_preserves_intent() -> N
         )
         assert len(ev_rows) == 1
         assert ev_rows[0].section_id == sec_a_v2.id
+
+
+def test_repair_retrieval_non_db_error_isolates_answer_and_sqlalchemy_error_reraises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sqlalchemy.exc import OperationalError
+
+    import truthgraph.impact.engine as engine_module
+
+    engine = _make_sqlite_engine()
+    embedder = HashFakeEmbeddingProvider(dim=EMBEDDING_DIM)
+
+    with Session(engine) as session:
+        src = _create_source(session, "acme/isolation")
+        v1 = _create_snapshot(session, src, "v1")
+        sec1_v1 = _add_section(
+            session,
+            src,
+            v1,
+            "docs/a.md#one",
+            "One",
+            "Feature one uses alpha=1.",
+            embedder,
+            is_current=False,
+        )
+        sec2_v1 = _add_section(
+            session,
+            src,
+            v1,
+            "docs/b.md#two",
+            "Two",
+            "Feature two uses beta=2.",
+            embedder,
+            is_current=False,
+        )
+        ans1, _ = _add_verified_answer(
+            session,
+            question="What does feature one use?",
+            answer_text="Feature one uses alpha=1.",
+            claim_text="Feature one uses alpha=1.",
+            claim_type="verifiable_fact",
+            evidence_sections=[sec1_v1],
+            embedding=embedder.embed_texts(["Feature one uses alpha=1."])[0],
+        )
+        ans2, _ = _add_verified_answer(
+            session,
+            question="What does feature two use?",
+            answer_text="Feature two uses beta=2.",
+            claim_text="Feature two uses beta=2.",
+            claim_type="verifiable_fact",
+            evidence_sections=[sec2_v1],
+            embedding=embedder.embed_texts(["Feature two uses beta=2."])[0],
+        )
+        v2 = _create_snapshot(session, src, "v2", parent_snapshot_id=v1.id)
+        sec1_v2 = _add_section(
+            session, src, v2, "docs/a.md#one", "One", "Feature one uses alpha=9.", embedder
+        )
+        sec2_v2 = _add_section(
+            session, src, v2, "docs/b.md#two", "Two", "Feature two uses beta=8.", embedder
+        )
+        _add_diff(session, src, v1, v2, "modified", [sec1_v1.id], [sec1_v2.id])
+        _add_diff(session, src, v1, v2, "modified", [sec2_v1.id], [sec2_v2.id])
+        session.commit()
+
+        orig_retrieve = engine_module.retrieve_sections
+
+        def _flaky_retrieve(sess: Session, query: str, *args: Any, **kwargs: Any) -> Any:
+            if "feature one" in query:
+                raise RuntimeError("embedder failure for ans1")
+            return orig_retrieve(sess, query, *args, **kwargs)
+
+        monkeypatch.setattr(engine_module, "retrieve_sections", _flaky_retrieve)
+
+        def scorer(premise: str, hypothesis: str) -> NLIScores:
+            if "beta=" in hypothesis and "alpha=" in premise:
+                return NLIScores(entailment=0.05, neutral=0.90, contradiction=0.05)
+            if "alpha=" in hypothesis and "beta=" in premise:
+                return NLIScores(entailment=0.05, neutral=0.90, contradiction=0.05)
+            if "beta=8" in premise and "beta=8" in hypothesis:
+                return NLIScores(entailment=0.95, neutral=0.03, contradiction=0.02)
+            return NLIScores(entailment=0.05, neutral=0.10, contradiction=0.85)
+
+        llm = FakeLLMClient(
+            [
+                DraftAnswerPayload(
+                    answer_text="Feature two uses beta=8.",
+                    temporal_intent="current_state",
+                    as_of_version_id=None,
+                    claims=[
+                        DecomposedClaim(
+                            claim_text="Feature two uses beta=8.",
+                            claim_type="verifiable_fact",
+                            entities=[],
+                        )
+                    ],
+                )
+            ]
+        )
+
+        summary = run_impact_for_snapshot(session, v2.id, llm, embedder, MockNLIVerifier(scorer))
+        assert summary.needs_review == 1
+        assert summary.auto_repaired == 1
+        session.refresh(v2)
+        assert v2.impact_status == "completed"
+
+        session.refresh(ans1)
+        session.refresh(ans2)
+        assert ans1.status == AnswerStatus.NEEDS_REVIEW.value
+        assert ans2.status == AnswerStatus.SUPERSEDED.value
+        repairs = list(
+            session.scalars(select(CandidateRepair).where(CandidateRepair.answer_id == ans1.id))
+        )
+        assert len(repairs) == 1
+        assert "Repair retrieval failed (RuntimeError)" in repairs[0].failure_reason
+
+    # Verify SQLAlchemyError is NOT swallowed during Stage-2 repair retrieval.
+    with Session(engine) as session:
+        src = _create_source(session, "acme/db-fail")
+        v1 = _create_snapshot(session, src, "v1")
+        sec_v1 = _add_section(
+            session,
+            src,
+            v1,
+            "docs/c.md#three",
+            "Three",
+            "Feature three uses gamma=1.",
+            embedder,
+            is_current=False,
+        )
+        _add_verified_answer(
+            session,
+            question="What does feature three use?",
+            answer_text="Feature three uses gamma=1.",
+            claim_text="Feature three uses gamma=1.",
+            claim_type="verifiable_fact",
+            evidence_sections=[sec_v1],
+            embedding=embedder.embed_texts(["Feature three uses gamma=1."])[0],
+        )
+        v2 = _create_snapshot(session, src, "v2", parent_snapshot_id=v1.id)
+        sec_v2 = _add_section(
+            session, src, v2, "docs/c.md#three", "Three", "Feature three uses gamma=2.", embedder
+        )
+        _add_diff(session, src, v1, v2, "modified", [sec_v1.id], [sec_v2.id])
+        session.commit()
+
+        def _db_err(*_args: Any, **_kwargs: Any) -> Any:
+            raise OperationalError("SELECT 1", {}, Exception("connection lost"))
+
+        monkeypatch.setattr(engine_module, "retrieve_sections", _db_err)
+        with pytest.raises(OperationalError):
+            run_impact_for_snapshot(
+                session,
+                v2.id,
+                FakeLLMClient([]),
+                embedder,
+                MockNLIVerifier(
+                    default_scores=NLIScores(entailment=0.05, neutral=0.10, contradiction=0.85)
+                ),
+            )
+        session.refresh(v2)
+        assert v2.impact_status == "failed"
 

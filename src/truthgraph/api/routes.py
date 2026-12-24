@@ -74,7 +74,7 @@ _VALID_ANSWER_STATUSES: frozenset[str] = frozenset(s.value for s in AnswerStatus
 
 _REDACTED_SYNC_ERROR = "Pipeline run failed; details redacted from API response"
 _RAW_EXCEPTION_REASON_RE = re.compile(
-    r"^(Supersession check failed|Repair LLM generation failed|"
+    r"^(Supersession check failed|Repair retrieval failed|Repair LLM generation failed|"
     r"Repair verification failed|Repair embedding failed)\s*\(([^)]+)\):.*$",
     re.DOTALL,
 )
@@ -595,7 +595,19 @@ def sync_source_endpoint(
             close_fn()
 
     impact_summary: ImpactSummaryResponse | None = None
-    if sync_result.status == "synced" and sync_result.snapshot_id is not None:
+    should_run_impact = False
+    if sync_result.snapshot_id is not None:
+        if sync_result.status == "synced":
+            should_run_impact = True
+        elif sync_result.status == "already_exists":
+            existing_snapshot = session.get(Snapshot, sync_result.snapshot_id)
+            if (
+                existing_snapshot is not None
+                and existing_snapshot.impact_status in ("pending", "running", "failed")
+            ):
+                should_run_impact = True
+
+    if should_run_impact and sync_result.snapshot_id is not None:
         try:
             llm = deps.resolve_llm()
             verifier = deps.resolve_verifier()
@@ -832,7 +844,7 @@ def benchmarks_latest_endpoint(
     if not results_path.is_file():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="No benchmark results found. Run: python -m evals.runner --mode smoke",
+            detail="No benchmark results found. Run: python -m evals.runner --mode smoke --mock",
         )
     try:
         data = json.loads(results_path.read_text(encoding="utf-8"))

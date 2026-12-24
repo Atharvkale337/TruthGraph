@@ -68,7 +68,7 @@ const HEALTH_DEGRADED: SyncHealthResponse = {
 
 const NEEDS_REVIEW_ITEM: DriftInboxItem = {
   answer_id: "ans-1",
-  artifact_type: "qa_answer",
+  artifact_type: "qa",
   question: "How do I configure Pydantic field validation?",
   status: "needs_review",
   temporal_intent: "current_state",
@@ -103,7 +103,7 @@ const NEEDS_REVIEW_ITEM: DriftInboxItem = {
 
 const SUPERSEDED_ITEM: DriftInboxItem = {
   answer_id: "ans-2",
-  artifact_type: "qa_answer",
+  artifact_type: "qa",
   question: "Which command starts FastAPI in development mode?",
   status: "superseded",
   temporal_intent: "current_state",
@@ -172,7 +172,7 @@ function makeInboxResponse(items: DriftInboxItem[]): DriftInboxResponse {
 function makeAnswerResponse(id: string, status: string, text: string): AnswerResponse {
   return {
     id,
-    artifact_type: "qa_answer",
+    artifact_type: "qa",
     question: "How do I configure Pydantic field validation?",
     temporal_intent: "current_state",
     as_of_version_id: null,
@@ -584,6 +584,8 @@ describe("TruthGraph Dashboard", () => {
     expect(screen.getByText(/Run fastapi dev main.py/)).toBeInTheDocument();
 
     // Trigger & reason badges
+    expect(screen.getAllByText("Q&A answer")).toHaveLength(2);
+    expect(screen.getByText("External draft")).toBeInTheDocument();
     expect(screen.getByText("nli_contradiction")).toBeInTheDocument();
     expect(screen.getByText("Deprecated decorator replaced in v2.10.0 docs")).toBeInTheDocument();
     expect(screen.getByText(/NLI score fell in uncertain band/)).toBeInTheDocument();
@@ -747,7 +749,7 @@ describe("TruthGraph Dashboard", () => {
     mockFetchRoutes({
       benchmarks: () =>
         jsonResponse(
-          { detail: "No benchmark results found. Run: python -m evals.runner --mode smoke" },
+          { detail: "No benchmark results found. Run: python -m evals.runner --mode smoke --mock" },
           404
         ),
     });
@@ -858,5 +860,60 @@ describe("TruthGraph Dashboard", () => {
     });
     expect(screen.queryByText("How do I configure Pydantic field validation?")).not.toBeInTheDocument();
     expect(screen.queryByText("Updating")).not.toBeInTheDocument();
+  });
+
+  it("hides misleading zero counts and run text when database is unreachable", async () => {
+    mockFetchRoutes({
+      health: () =>
+        jsonResponse({
+          status: "degraded",
+          db_ok: false,
+          sources_count: 0,
+          snapshots_count: 0,
+          total_runs: 0,
+          failed_runs: 0,
+          recent_runs: [],
+        }),
+    });
+    render(<App />);
+
+    expect(await screen.findByText(/Database unreachable/i)).toBeInTheDocument();
+    expect(screen.queryByText(/0 sources/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/0 snapshots/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No pipeline runs recorded/i)).not.toBeInTheDocument();
+  });
+
+  it("clamps CI range bar within 100% when ci_low and ci_high are both 1.0", async () => {
+    const user = userEvent.setup();
+    const pinnedReport: BenchmarkReport = {
+      ...SAMPLE_BENCHMARK,
+      baselines: {
+        ...SAMPLE_BENCHMARK.baselines,
+        truthgraph_full: {
+          ...SAMPLE_BENCHMARK.baselines.truthgraph_full,
+          t1_stale_detection: {
+            ...SAMPLE_BENCHMARK.baselines.truthgraph_full.t1_stale_detection,
+            bootstrap_ci: {
+              precision: { point: 1.0, ci_low: 1.0, ci_high: 1.0 },
+              recall: { point: 1.0, ci_low: 1.0, ci_high: 1.0 },
+              f1: { point: 1.0, ci_low: 1.0, ci_high: 1.0 },
+            },
+          },
+        },
+      },
+    };
+    mockFetchRoutes({ benchmarks: () => jsonResponse(pinnedReport) });
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: "Benchmark scorecard" }));
+    const baselinesTable = await screen.findByRole("table", { name: "Baseline comparison" });
+    const truthgraphRow = within(baselinesTable).getByText("TRUTHGRAPH Full").closest("tr")!;
+    const track = truthgraphRow.querySelector('[aria-hidden="true"]')!;
+    const bar = track.children[0] as HTMLElement;
+    const left = Number.parseFloat(bar.style.left);
+    const width = Number.parseFloat(bar.style.width);
+    expect(left + width).toBeLessThanOrEqual(100);
+    expect(left).toBe(99);
+    expect(width).toBe(1);
   });
 });

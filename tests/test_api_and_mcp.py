@@ -961,3 +961,192 @@ def test_companion_skill_md_exists_with_valid_frontmatter() -> None:
     assert "description:" in frontmatter
     for tool_name in ("ask_verified", "verify_claims", "list_stale_answers"):
         assert tool_name in parts[2]
+
+
+def test_sync_resumes_interrupted_impact_and_skips_completed(tmp_path: Path) -> None:
+    from truthgraph.api.app import create_app
+
+    sf = _make_sqlite_session_factory()
+    embedder = HashFakeEmbeddingProvider()
+    verifier = MockNLIVerifier(
+        default_scores=NLIScores(entailment=0.92, neutral=0.05, contradiction=0.03)
+    )
+    llm = FakeLLMClient([])
+
+    def connector_factory(source: Source) -> _ScriptedConnector:
+        return _ScriptedConnector(
+            source.external_key,
+            {
+                "v1.0.0": (datetime(2026, 1, 1, tzinfo=UTC), _sample_v1_sections()),
+            },
+        )
+
+    app = create_app(
+        session_factory=sf,
+        llm_client=llm,
+        embedder=embedder,
+        verifier=verifier,
+        connector_factory=connector_factory,
+        benchmark_results_path=tmp_path / "missing.json",
+    )
+    client = TestClient(app)
+
+    bench_404 = client.get("/api/benchmarks/latest")
+    assert bench_404.status_code == 404
+    assert bench_404.json()["detail"] == (
+        "No benchmark results found. Run: python -m evals.runner --mode smoke --mock"
+    )
+
+    src_resp = client.post(
+        "/api/sources",
+        json={
+            "connector_type": "github_docs",
+            "external_key": "acme/resume-docs",
+            "display_name": "Acme Resume Docs",
+        },
+    )
+    assert src_resp.status_code == 201
+    source_id = src_resp.json()["id"]
+
+    first_sync = client.post(f"/api/sources/{source_id}/sync", json={"version_id": "v1.0.0"})
+    assert first_sync.status_code == 200
+    assert first_sync.json()["status"] == "synced"
+    snap_id = uuid.UUID(first_sync.json()["snapshot_id"])
+
+    # Already-completed snapshot must not re-run impact analysis.
+    completed_resync = client.post(f"/api/sources/{source_id}/sync", json={"version_id": "v1.0.0"})
+    assert completed_resync.status_code == 200
+    assert completed_resync.json()["status"] == "already_exists"
+    assert completed_resync.json()["impact"] is None
+
+    # Failed, pending, and running snapshots must resume impact analysis on re-sync.
+    for stuck_status in ("failed", "pending", "running"):
+        with sf() as session:
+            snap = session.get(Snapshot, snap_id)
+            assert snap is not None
+            snap.impact_status = stuck_status
+            session.commit()
+
+        resumed = client.post(f"/api/sources/{source_id}/sync", json={"version_id": "v1.0.0"})
+        assert resumed.status_code == 200
+        body = resumed.json()
+        assert body["status"] == "already_exists"
+        assert body["snapshot_id"] == str(snap_id)
+        assert body["impact"] is not None
+        assert body["impact"]["snapshot_id"] == str(snap_id)
+
+        with sf() as session:
+            snap = session.get(Snapshot, snap_id)
+            assert snap is not None
+            assert snap.impact_status == "completed"
+
+
+def test_source_schema_rejects_dot_segments_and_docs_path_null_defaults() -> None:
+    from pydantic import ValidationError
+
+    from truthgraph.api.app import build_default_connector
+    from truthgraph.api.schemas import SourceCreateRequest
+
+    for bad_key in ("./repo", "../repo", "owner/.", "owner/..", "./..", "../."):
+        with pytest.raises(ValidationError, match=r"path segments|owner/repo"):
+            SourceCreateRequest(
+                connector_type="github_docs",
+                external_key=bad_key,
+                display_name="Bad Source",
+            )
+
+    source_null = Source(
+        connector_type="github_docs",
+        external_key="acme/docs",
+        display_name="Acme Docs",
+        config_json={"docs_path": None},
+    )
+    connector = build_default_connector(source_null)
+    try:
+        assert connector.docs_path == "docs"
+    finally:
+        connector.close()
+
+    source_root = Source(
+        connector_type="github_docs",
+        external_key="acme/docs",
+        display_name="Acme Docs",
+        config_json={"docs_path": ""},
+    )
+    root_connector = build_default_connector(source_root)
+    try:
+        assert root_connector.docs_path == ""
+    finally:
+        root_connector.close()
+
+
+def test_app_dependencies_lazy_init_is_thread_safe(monkeypatch: pytest.MonkeyPatch) -> None:
+    import importlib
+    import threading
+    import time
+
+    app_module = importlib.import_module("truthgraph.api.app")
+
+    counts = {"session": 0, "llm": 0, "embedder": 0, "verifier": 0}
+    lock = threading.Lock()
+    barrier = threading.Barrier(4)
+
+    def _make_counter(key: str, sentinel: object) -> Any:
+        def _factory() -> object:
+            time.sleep(0.02)
+            with lock:
+                counts[key] += 1
+            return sentinel
+
+        return _factory
+
+    sentinels = {
+        "session": object(),
+        "llm": object(),
+        "embedder": object(),
+        "verifier": object(),
+    }
+    monkeypatch.setattr(
+        app_module, "get_session_factory", _make_counter("session", sentinels["session"])
+    )
+    monkeypatch.setattr(
+        app_module, "build_default_llm_client", _make_counter("llm", sentinels["llm"])
+    )
+    monkeypatch.setattr(
+        app_module, "build_default_embedder", _make_counter("embedder", sentinels["embedder"])
+    )
+    monkeypatch.setattr(
+        app_module, "build_default_verifier", _make_counter("verifier", sentinels["verifier"])
+    )
+
+    deps = app_module.AppDependencies()
+    results: dict[str, list[object]] = {k: [] for k in sentinels}
+
+    def _worker() -> None:
+        barrier.wait()
+        s = deps.resolve_session_factory()
+        llm_obj = deps.resolve_llm()
+        emb = deps.resolve_embedder()
+        ver = deps.resolve_verifier()
+        with lock:
+            results["session"].append(s)
+            results["llm"].append(llm_obj)
+            results["embedder"].append(emb)
+            results["verifier"].append(ver)
+
+    threads = [threading.Thread(target=_worker) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert counts == {"session": 1, "llm": 1, "embedder": 1, "verifier": 1}
+    for key, sentinel in sentinels.items():
+        assert results[key] == [sentinel] * 4
+
+
+def test_sanitize_reason_redacts_repair_retrieval_failed() -> None:
+    from truthgraph.api.routes import _sanitize_reason
+
+    raw = "Repair retrieval failed (RuntimeError): secret token=ghp_12345"
+    assert _sanitize_reason(raw) == "Repair retrieval failed (RuntimeError)"

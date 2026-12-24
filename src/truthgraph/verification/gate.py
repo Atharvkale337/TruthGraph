@@ -157,6 +157,8 @@ def verify_claim_against_sections(
     sections: list[RetrievedSection],
     verifier: NLIVerifier,
     thresholds: VerificationThresholds,
+    *,
+    check_symbols: bool | None = None,
 ) -> ClaimVerdict:
     """Verify a claim against all retrieved sections with windowing and conflict scoping."""
     if not sections:
@@ -168,7 +170,12 @@ def verify_claim_against_sections(
             conflicting_section_ids=[],
         )
 
-    if claim_type == "code_assertion":
+    should_check_symbols = (
+        claim_type in ("code_assertion", "verifiable_fact")
+        if check_symbols is None
+        else check_symbols
+    )
+    if should_check_symbols:
         section_texts = [
             f"{sec.title}\n{sec.content}".strip() if sec.title else sec.content
             for sec in sections

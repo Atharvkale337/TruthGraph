@@ -97,7 +97,7 @@ function formatTimestamp(iso: string): string {
 }
 
 function formatArtifactType(artifactType: string): string {
-  if (artifactType === "qa_answer") return "Q&A answer";
+  if (artifactType === "qa") return "Q&A answer";
   if (artifactType === "external_draft") return "External draft";
   return artifactType.replace(/_/g, " ");
 }

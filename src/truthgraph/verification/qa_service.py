@@ -5,6 +5,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Literal
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from truthgraph.config import get_settings
@@ -96,7 +97,7 @@ def _apply_repair_revisions(
     sections: list[RetrievedSection],
     verifier: NLIVerifier,
     thresholds: VerificationThresholds,
-) -> list[tuple[DecomposedClaim, ClaimVerdict | None]]:
+) -> tuple[list[tuple[DecomposedClaim, ClaimVerdict | None]], bool]:
     """Merge repair revisions ONLY into failing Pass 1 slots; lock all other claims verbatim."""
     revisions_by_index: dict[int, ClaimRevision] = {}
     for revision in revisions:
@@ -138,7 +139,7 @@ def _apply_repair_revisions(
             thresholds,
         )
         merged.append((new_claim, new_verdict))
-    return merged
+    return merged, bool(revisions_by_index)
 
 
 def _verify_claims(
@@ -385,14 +386,20 @@ def ask_verified(
             thresholds_version=thresholds_version,
         )
 
-    sections = retrieve_sections(
-        session,
-        question,
-        embedder,
-        source_ids=source_ids,
-        as_of_version=as_of_version,
-        top_k=top_k,
-    )
+    try:
+        sections = retrieve_sections(
+            session,
+            question,
+            embedder,
+            source_ids=source_ids,
+            as_of_version=as_of_version,
+            top_k=top_k,
+        )
+    except SQLAlchemyError:
+        raise
+    except Exception as exc:
+        logger.warning("ask_verified failed closed on retrieval (%s)", type(exc).__name__)
+        return _block(f"Answer blocked due to retrieval failure ({type(exc).__name__}).")
     if not sections:
         return _block(_INSUFFICIENT_DOCS_MESSAGE)
 
@@ -446,7 +453,7 @@ def ask_verified(
             return _block(f"Answer blocked due to repair failure ({type(exc).__name__}).")
 
         try:
-            claim_pairs = _apply_repair_revisions(
+            claim_pairs, applied_any = _apply_repair_revisions(
                 claim_pairs,
                 failing_indices,
                 repaired_payload.revisions,
@@ -459,8 +466,13 @@ def ask_verified(
                 "ask_verified failed closed on repair merge/verification (%s)", type(exc).__name__
             )
             return _block(f"Answer blocked due to verification failure ({type(exc).__name__}).")
-        answer_text = repaired_payload.answer_text
-        is_auto_repaired = True
+        if applied_any:
+            answer_text = repaired_payload.answer_text
+            is_auto_repaired = True
+        else:
+            logger.warning(
+                "ask_verified ignored repair answer_text because no in-scope revisions were applied"
+            )
 
     status = _determine_answer_status(bool(sections), claim_pairs)
     try:
@@ -470,11 +482,12 @@ def ask_verified(
         return _block(f"Answer blocked due to embedding failure ({type(exc).__name__}).")
 
     effective_version = as_of_version if as_of_version is not None else payload.as_of_version_id
+    effective_intent = "as_of_version" if as_of_version is not None else payload.temporal_intent
     return _persist_answer(
         session,
         artifact_type="qa",
         question=question,
-        temporal_intent=payload.temporal_intent,
+        temporal_intent=effective_intent,
         as_of_version_id=effective_version,
         answer_text=answer_text,
         status=status,
@@ -529,14 +542,20 @@ def verify_draft_claims(
             error_message=error_message,
         )
 
-    sections = retrieve_sections(
-        session,
-        draft_text,
-        embedder,
-        source_ids=source_ids,
-        as_of_version=as_of_version,
-        top_k=top_k,
-    )
+    try:
+        sections = retrieve_sections(
+            session,
+            draft_text,
+            embedder,
+            source_ids=source_ids,
+            as_of_version=as_of_version,
+            top_k=top_k,
+        )
+    except SQLAlchemyError:
+        raise
+    except Exception as exc:
+        logger.warning("verify_draft_claims failed closed on retrieval (%s)", type(exc).__name__)
+        return _fail_closed(f"Retrieval failed ({type(exc).__name__})")
     if not sections:
         return _fail_closed(_INSUFFICIENT_DOCS_MESSAGE)
 
@@ -558,6 +577,7 @@ def verify_draft_claims(
 
     status = _determine_answer_status(bool(sections), claim_pairs)
     effective_version = as_of_version if as_of_version is not None else payload.as_of_version_id
+    effective_intent = "as_of_version" if as_of_version is not None else payload.temporal_intent
     claim_results = _to_verified_claim_results(claim_pairs)
 
     answer_id: uuid.UUID | None = None
@@ -573,7 +593,7 @@ def verify_draft_claims(
             session,
             artifact_type="external_draft",
             question=None,
-            temporal_intent=payload.temporal_intent,
+            temporal_intent=effective_intent,
             as_of_version_id=effective_version,
             answer_text=draft_text,
             status=status,
@@ -588,7 +608,7 @@ def verify_draft_claims(
     return DraftVerificationResult(
         status=status,
         answer_text=draft_text,
-        temporal_intent=payload.temporal_intent,
+        temporal_intent=effective_intent,
         as_of_version_id=effective_version,
         claims=claim_results,
         is_auto_repaired=False,

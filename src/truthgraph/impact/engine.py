@@ -12,6 +12,7 @@ from typing import Any, TypeVar
 import numpy as np
 from pydantic import BaseModel
 from sqlalchemy import and_, or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from truthgraph.config import get_settings
@@ -530,6 +531,7 @@ def _evaluate_claim(
             [retrieved_sec],
             verifier,
             thresholds,
+            check_symbols=False,
         )
         if verdict.best_contradiction >= thresholds.t_contradict:
             return _ClaimEvalOutcome(
@@ -771,13 +773,30 @@ def _attempt_qa_repair(
     as_of_version = (
         answer.as_of_version_id if answer.temporal_intent == "as_of_version" else None
     )
-    retrieved = retrieve_sections(
-        session,
-        answer.question,
-        embedder,
-        as_of_version=as_of_version,
-        top_k=top_k,
-    )
+    try:
+        retrieved = retrieve_sections(
+            session,
+            answer.question,
+            embedder,
+            as_of_version=as_of_version,
+            top_k=top_k,
+        )
+    except SQLAlchemyError:
+        raise
+    except Exception as exc:
+        logger.warning("Stage-2 repair retrieval failed closed (%s)", type(exc).__name__)
+        _transition_to_needs_review(
+            session,
+            answer=answer,
+            snapshot_id=snapshot_id,
+            trigger_type=trigger_type,
+            candidate_text="",
+            failure_reason=f"Repair retrieval failed ({type(exc).__name__}): {exc}",
+            conflicting_section_ids=involved_section_ids,
+            nli_calls_used=verifier.calls - nli_before,
+            llm_calls_used=llm.calls - llm_before,
+        )
+        return False
     if as_of_version is not None:
         # On a correction repair of an as_of_version answer, never mix uncorrected v1 sections
         # with their corrected/replaced/removed replacements.

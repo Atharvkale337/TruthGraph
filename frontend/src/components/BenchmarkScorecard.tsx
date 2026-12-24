@@ -312,11 +312,12 @@ export function BenchmarkScorecard({
                 const det = b.t1_stale_detection;
                 const f1Ci = det.bootstrap_ci.f1;
                 const cost = b.cost_and_hardware;
-                const leftPct = Math.max(0, Math.min(100, f1Ci.ci_low * 100));
+                const rawLeftPct = Math.max(0, Math.min(100, f1Ci.ci_low * 100));
                 const widthPct = Math.max(
                   1,
-                  Math.min(100 - leftPct, (f1Ci.ci_high - f1Ci.ci_low) * 100)
+                  Math.min(100, (f1Ci.ci_high - f1Ci.ci_low) * 100)
                 );
+                const leftPct = Math.min(rawLeftPct, 100 - widthPct);
                 const pointPct = Math.max(0, Math.min(100, f1Ci.point * 100));
 
                 return (

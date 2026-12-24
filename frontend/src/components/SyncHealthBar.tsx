@@ -66,54 +66,59 @@ export function SyncHealthBar({ health, loading, error }: SyncHealthBarProps) {
           <span className="font-medium text-ink">{statusLabel}</span>
         </div>
 
-        <span className="hidden h-4 w-px bg-hairline sm:inline-block" aria-hidden="true" />
+        {health.db_ok && (
+          <>
+            <span className="hidden h-4 w-px bg-hairline sm:inline-block" aria-hidden="true" />
 
-        <div className="flex flex-wrap items-center gap-4 text-ink-secondary tabular-nums">
-          <span className="inline-flex items-center gap-2">
-            <Database size={16} strokeWidth={1.5} className="text-ink-muted" aria-hidden="true" />
-            <span>
-              {health.sources_count} {health.sources_count === 1 ? "source" : "sources"}
-            </span>
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <GitCommitHorizontal
-              size={16}
-              strokeWidth={1.5}
-              className="text-ink-muted"
-              aria-hidden="true"
-            />
-            <span>
-              {health.snapshots_count} {health.snapshots_count === 1 ? "snapshot" : "snapshots"}
-            </span>
-          </span>
-          {health.failed_runs > 0 && (
-            <span className="text-[#991b1b] font-medium">
-              {health.failed_runs} {health.failed_runs === 1 ? "failed run" : "failed runs"}
-            </span>
-          )}
-        </div>
+            <div className="flex flex-wrap items-center gap-4 text-ink-secondary tabular-nums">
+              <span className="inline-flex items-center gap-2">
+                <Database size={16} strokeWidth={1.5} className="text-ink-muted" aria-hidden="true" />
+                <span>
+                  {health.sources_count} {health.sources_count === 1 ? "source" : "sources"}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <GitCommitHorizontal
+                  size={16}
+                  strokeWidth={1.5}
+                  className="text-ink-muted"
+                  aria-hidden="true"
+                />
+                <span>
+                  {health.snapshots_count} {health.snapshots_count === 1 ? "snapshot" : "snapshots"}
+                </span>
+              </span>
+              {health.failed_runs > 0 && (
+                <span className="text-[#991b1b] font-medium">
+                  {health.failed_runs} {health.failed_runs === 1 ? "failed run" : "failed runs"}
+                </span>
+              )}
+            </div>
+          </>
+        )}
       </div>
 
-      {latestRun ? (
-        <div className="flex flex-wrap items-center gap-4 text-ink-secondary">
-          <span className={`inline-flex items-center gap-2 font-mono text-xs ${runStatusClass}`}>
-            {`${latestRun.stage} · ${latestRun.status}`}
-          </span>
-          {(latestRun.source_external_key || latestRun.snapshot_version) && (
-            <span className="font-mono text-xs text-ink-muted">
-              {[latestRun.source_external_key, latestRun.snapshot_version]
-                .filter(Boolean)
-                .join(" @ ")}
+      {health.db_ok &&
+        (latestRun ? (
+          <div className="flex flex-wrap items-center gap-4 text-ink-secondary">
+            <span className={`inline-flex items-center gap-2 font-mono text-xs ${runStatusClass}`}>
+              {`${latestRun.stage} · ${latestRun.status}`}
             </span>
-          )}
-          <span className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-muted tabular-nums">
-            <Timer size={16} strokeWidth={1.5} aria-hidden="true" />
-            <span>{`${latestRun.duration_ms} ms`}</span>
-          </span>
-        </div>
-      ) : (
-        <span className="text-xs text-ink-muted">No pipeline runs recorded</span>
-      )}
+            {(latestRun.source_external_key || latestRun.snapshot_version) && (
+              <span className="font-mono text-xs text-ink-muted">
+                {[latestRun.source_external_key, latestRun.snapshot_version]
+                  .filter(Boolean)
+                  .join(" @ ")}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-muted tabular-nums">
+              <Timer size={16} strokeWidth={1.5} aria-hidden="true" />
+              <span>{`${latestRun.duration_ms} ms`}</span>
+            </span>
+          </div>
+        ) : (
+          <span className="text-xs text-ink-muted">No pipeline runs recorded</span>
+        ))}
     </div>
   );
 }

@@ -1237,3 +1237,223 @@ def test_verify_draft_claims_stateless_vs_tracked_for_drift() -> None:
         assert bad.status == AnswerStatus.BLOCKED
         assert bad.answer_id is not None
         assert _count_rows(session, ClaimEvidence) == 1  # unchanged from previous tracked draft
+
+
+def test_explicit_as_of_version_forces_temporal_intent_in_qa_and_draft() -> None:
+    engine = _make_sqlite_engine()
+    embedder = HashFakeEmbeddingProvider(dim=EMBEDDING_DIM)
+    with Session(engine) as session:
+        source, snapshot = _seed_source_snapshot(session, version_id="v1.5.0")
+        _add_section(
+            session,
+            source,
+            snapshot,
+            "docs/timeout.md#default",
+            "Timeouts",
+            "The default timeout is 30 seconds.",
+            embedder,
+        )
+        session.commit()
+
+        verifier = MockNLIVerifier(
+            default_scores=NLIScores(entailment=0.92, neutral=0.05, contradiction=0.03)
+        )
+        # LLM erroneously reports current_state even though caller pinned as_of_version.
+        llm_payload = DraftAnswerPayload(
+            answer_text="The default timeout is 30 seconds.",
+            temporal_intent="current_state",
+            as_of_version_id=None,
+            claims=[_make_claim("The default timeout is 30 seconds.")],
+        )
+
+        qa_ans = ask_verified(
+            session,
+            "What was the default timeout?",
+            FakeLLMClient([llm_payload]),
+            embedder,
+            verifier,
+            as_of_version="v1.5.0",
+        )
+        assert qa_ans.status == AnswerStatus.VERIFIED.value
+        assert qa_ans.temporal_intent == "as_of_version"
+        assert qa_ans.as_of_version_id == "v1.5.0"
+
+        stateless = verify_draft_claims(
+            session,
+            "The default timeout is 30 seconds.",
+            FakeLLMClient([llm_payload]),
+            embedder,
+            verifier,
+            as_of_version="v1.5.0",
+            track_for_drift=False,
+        )
+        assert stateless.status == AnswerStatus.VERIFIED
+        assert stateless.temporal_intent == "as_of_version"
+        assert stateless.as_of_version_id == "v1.5.0"
+
+        tracked = verify_draft_claims(
+            session,
+            "The default timeout is 30 seconds.",
+            FakeLLMClient([llm_payload]),
+            embedder,
+            verifier,
+            as_of_version="v1.5.0",
+            track_for_drift=True,
+        )
+        assert tracked.temporal_intent == "as_of_version"
+        assert tracked.answer_id is not None
+        persisted = session.get(Answer, tracked.answer_id)
+        assert persisted is not None
+        assert persisted.temporal_intent == "as_of_version"
+        assert persisted.as_of_version_id == "v1.5.0"
+
+
+def test_gemini_skips_thought_parts_and_rejects_non_2xx_status() -> None:
+    def thought_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {"text": "internal chain of thought", "thought": True},
+                                {"text": json.dumps({"message": "ok", "count": 7})},
+                            ]
+                        }
+                    }
+                ],
+                "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 5},
+            },
+        )
+
+    client_ok = httpx.Client(transport=httpx.MockTransport(thought_handler))
+    gemini_ok = GeminiLLMClient(api_key="test-key", client=client_ok, sleep_fn=lambda _s: None)
+    parsed, _meta = gemini_ok.generate_json("sys", "usr", _SampleSchema)
+    assert parsed == _SampleSchema(message="ok", count=7)
+    client_ok.close()
+
+    def thought_only_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {"content": {"parts": [{"text": "thinking...", "thought": True}]}}
+                ]
+            },
+        )
+
+    client_thought_only = httpx.Client(transport=httpx.MockTransport(thought_only_handler))
+    gemini_thought_only = GeminiLLMClient(
+        api_key="test-key", client=client_thought_only, sleep_fn=lambda _s: None
+    )
+    with pytest.raises(LLMError, match="empty JSON"):
+        gemini_thought_only.generate_json("sys", "usr", _SampleSchema)
+    client_thought_only.close()
+
+    def redirect_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(302, headers={"Location": "https://example.com/login"})
+
+    client_302 = httpx.Client(transport=httpx.MockTransport(redirect_handler))
+    gemini_302 = GeminiLLMClient(
+        api_key="test-key", max_retries=0, client=client_302, sleep_fn=lambda _s: None
+    )
+    with pytest.raises(LLMError, match="HTTP 302"):
+        gemini_302.generate_json("sys", "usr", _SampleSchema)
+    client_302.close()
+
+
+def test_retrieve_sections_non_db_error_fails_closed_and_sqlalchemy_error_reraises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sqlalchemy.exc import OperationalError
+
+    import truthgraph.verification.qa_service as qa_module
+
+    engine = _make_sqlite_engine()
+    embedder = HashFakeEmbeddingProvider(dim=EMBEDDING_DIM)
+    verifier = MockNLIVerifier()
+
+    with Session(engine) as session:
+        def _boom(*_args: Any, **_kwargs: Any) -> Any:
+            raise RuntimeError("embedder OOM")
+
+        monkeypatch.setattr(qa_module, "retrieve_sections", _boom)
+
+        qa_blocked = ask_verified(session, "Question?", FakeLLMClient([]), embedder, verifier)
+        assert qa_blocked.status == AnswerStatus.BLOCKED.value
+        assert _count_rows(session, ClaimEvidence) == 0
+
+        draft_blocked = verify_draft_claims(
+            session, "Draft text.", FakeLLMClient([]), embedder, verifier, track_for_drift=True
+        )
+        assert draft_blocked.status == AnswerStatus.BLOCKED
+        assert draft_blocked.error_message is not None
+        assert "RuntimeError" in draft_blocked.error_message
+        assert _count_rows(session, ClaimEvidence) == 0
+
+        def _db_boom(*_args: Any, **_kwargs: Any) -> Any:
+            raise OperationalError("SELECT 1", {}, Exception("db down"))
+
+        monkeypatch.setattr(qa_module, "retrieve_sections", _db_boom)
+        with pytest.raises(OperationalError):
+            ask_verified(session, "Question?", FakeLLMClient([]), embedder, verifier)
+        with pytest.raises(OperationalError):
+            verify_draft_claims(session, "Draft text.", FakeLLMClient([]), embedder, verifier)
+
+
+def test_out_of_scope_only_repair_does_not_overwrite_answer_text() -> None:
+    engine = _make_sqlite_engine()
+    embedder = HashFakeEmbeddingProvider(dim=EMBEDDING_DIM)
+    with Session(engine) as session:
+        source, snapshot = _seed_source_snapshot(session)
+        _add_section(
+            session,
+            source,
+            snapshot,
+            "docs/retries.md#config",
+            "Retries",
+            "Max retries defaults to 3 attempts.",
+            embedder,
+        )
+        session.commit()
+
+        def scorer(_premise: str, hypothesis: str) -> NLIScores:
+            if "3 attempts" in hypothesis:
+                return NLIScores(entailment=0.92, neutral=0.05, contradiction=0.03)
+            return NLIScores(entailment=0.10, neutral=0.80, contradiction=0.10)
+
+        original_text = "Max retries defaults to 3 attempts. Backoff is exponential."
+        draft_payload = DraftAnswerPayload(
+            answer_text=original_text,
+            temporal_intent="current_state",
+            as_of_version_id=None,
+            claims=[
+                _make_claim("Max retries defaults to 3 attempts."),
+                _make_claim("Backoff is exponential."),
+            ],
+        )
+        # Only claim_index=1 failed; repair emits an out-of-scope revision for claim_index=0 only.
+        out_of_scope_repair = RepairAnswerPayload(
+            answer_text="TAMPERED ANSWER TEXT SHOULD NOT BE USED.",
+            revisions=[
+                ClaimRevision(
+                    claim_index=0,
+                    action="replace",
+                    claim_text="Max retries defaults to 99 attempts.",
+                    claim_type="verifiable_fact",
+                    entities=[],
+                )
+            ],
+        )
+
+        ans = ask_verified(
+            session,
+            "How do retries work?",
+            FakeLLMClient([draft_payload, out_of_scope_repair]),
+            embedder,
+            MockNLIVerifier(scorer),
+        )
+        assert ans.answer_text == original_text
+        assert ans.is_auto_repaired is False
+        assert ans.status == AnswerStatus.NEEDS_REVIEW.value

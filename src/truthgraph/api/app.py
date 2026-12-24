@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -63,7 +64,8 @@ def build_default_connector(source: Source, settings: Settings | None = None) ->
         raise ValueError(f"Unsupported connector_type: {source.connector_type!r}")
     cfg = settings or get_settings()
     config = source.config_json or {}
-    docs_path = str(config.get("docs_path", "docs"))
+    raw_docs_path = config.get("docs_path")
+    docs_path = "docs" if raw_docs_path is None else str(raw_docs_path)
     return GitHubDocsConnector(
         repo=source.external_key,
         docs_path=docs_path,
@@ -84,25 +86,39 @@ class AppDependencies:
     benchmark_results_path: Path = field(
         default_factory=lambda: DEFAULT_BENCHMARK_RESULTS_PATH
     )
+    _lock: threading.Lock = field(
+        default_factory=threading.Lock,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def resolve_session_factory(self) -> sessionmaker[Session]:
         if self.session_factory is None:
-            self.session_factory = get_session_factory()
+            with self._lock:
+                if self.session_factory is None:
+                    self.session_factory = get_session_factory()
         return self.session_factory
 
     def resolve_llm(self) -> LLMClient:
         if self.llm_client is None:
-            self.llm_client = build_default_llm_client()
+            with self._lock:
+                if self.llm_client is None:
+                    self.llm_client = build_default_llm_client()
         return self.llm_client
 
     def resolve_embedder(self) -> EmbeddingProvider:
         if self.embedder is None:
-            self.embedder = build_default_embedder()
+            with self._lock:
+                if self.embedder is None:
+                    self.embedder = build_default_embedder()
         return self.embedder
 
     def resolve_verifier(self) -> NLIVerifier:
         if self.verifier is None:
-            self.verifier = build_default_verifier()
+            with self._lock:
+                if self.verifier is None:
+                    self.verifier = build_default_verifier()
         return self.verifier
 
     def resolve_connector(self, source: Source) -> SourceConnector:

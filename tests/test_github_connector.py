@@ -288,3 +288,9 @@ def test_github_docs_connector_pagination_and_retry_backoff():
     assert sleeps == [0.25, 0.5]
     assert secret_token not in str(exc_403.value)
     client.close()
+
+
+@pytest.mark.parametrize("bad_repo", ["./repo", "../repo", "owner/.", "owner/..", "./..", "../."])
+def test_github_docs_connector_rejects_dot_segments(bad_repo: str) -> None:
+    with pytest.raises(ValueError, match="owner/name"):
+        GitHubDocsConnector(repo=bad_repo)

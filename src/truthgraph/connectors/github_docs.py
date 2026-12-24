@@ -202,7 +202,7 @@ class GitHubDocsConnector:
         sleep_fn: Callable[[float], None] = time.sleep,
     ) -> None:
         parts = repo.strip().split("/")
-        if len(parts) != 2 or not all(parts):
+        if len(parts) != 2 or not all(parts) or any(part in (".", "..") for part in parts):
             raise ValueError(f"Expected GitHub repo in 'owner/name' format, got: {repo!r}")
         self.repo = f"{parts[0]}/{parts[1]}"
         self.docs_path = _normalize_repo_path(docs_path)

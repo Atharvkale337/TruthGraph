@@ -103,7 +103,7 @@ def _post_json_with_retries(
                     f"after {attempt + 1} attempt(s)"
                 )
 
-            if response.status_code >= 400:
+            if not (200 <= response.status_code < 300):
                 raise LLMError(f"{provider} returned HTTP {response.status_code}")
 
             try:
@@ -193,7 +193,9 @@ class GeminiLLMClient:
         raw_text = "".join(
             part["text"]
             for part in parts
-            if isinstance(part, dict) and isinstance(part.get("text"), str)
+            if isinstance(part, dict)
+            and not part.get("thought")
+            and isinstance(part.get("text"), str)
         )
         parsed = _parse_structured_output(raw_text, schema, "gemini")
         usage = data.get("usageMetadata") if isinstance(data.get("usageMetadata"), dict) else {}
