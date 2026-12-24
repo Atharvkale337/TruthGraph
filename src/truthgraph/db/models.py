@@ -109,7 +109,7 @@ class UUIDArrayType(TypeDecorator[list[uuid.UUID]]):
 class EmbeddingVectorType(TypeDecorator[list[float]]):
     """pgvector Vector(dim) on PostgreSQL, JSON list of floats on SQLite."""
 
-    impl = JSON
+    impl = JSON(none_as_null=True)
     cache_ok = True
 
     class comparator_factory(TypeDecorator.Comparator[list[float]]):
@@ -124,7 +124,7 @@ class EmbeddingVectorType(TypeDecorator[list[float]]):
     def load_dialect_impl(self, dialect: Dialect) -> Any:
         if dialect.name == "postgresql":
             return dialect.type_descriptor(Vector(self.dim))
-        return dialect.type_descriptor(JSON())
+        return dialect.type_descriptor(JSON(none_as_null=True))
 
     def process_bind_param(self, value: list[float] | None, dialect: Dialect) -> list[float] | None:
         if value is None:
