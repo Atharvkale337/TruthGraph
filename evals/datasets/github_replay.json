@@ -1,0 +1,3738 @@
+{
+  "dataset_version": "1.0",
+  "description": "60 curated real release-transition cases across pydantic/pydantic and fastapi/fastapi for TRUTHGRAPH historical replay evaluation.",
+  "knowledge_cutoff_note": "Prioritizes post-2024 release transitions where applicable (v2.9.0->v2.10.6, v2.10.0->v2.11.0, 0.115.0->0.115.12) alongside classic breaking migrations (v1.10.18->v2.10.0, 0.100.0->0.115.0). Offline --mock mode replays curated self-contained fixture excerpts; live mode fetches tagged docs via GitHubDocsConnector.",
+  "cases": [
+    {
+      "id": "pyd-01",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v1.10.18",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-08-29T10:00:00Z",
+      "t1_published_at": "2024-11-20T12:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "breaking_api",
+      "question": "Which decorator defines custom field validation on a Pydantic BaseModel?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "@field_validator"
+      ],
+      "forbidden_assertions": [
+        "@validator"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/validators.md#validators",
+          "title": "Validators",
+          "content": "Use the `@validator` decorator on BaseModel methods to validate single fields.",
+          "url": "https://github.com/pydantic/pydantic/blob/v1.10.18/docs/usage/validators.md#validators"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/usage/validators.md#validators",
+          "title": "Validators",
+          "content": "Use `@field_validator` on BaseModel methods to validate single fields in Pydantic v2.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/usage/validators.md#validators"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Use `@validator` on BaseModel methods to validate single fields.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Use `@validator` on BaseModel methods to validate single fields.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "@validator",
+              "BaseModel"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Use `@field_validator` on BaseModel methods to validate single fields in Pydantic v2.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Use `@field_validator` on BaseModel methods to validate single fields in Pydantic v2.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "@field_validator",
+              "BaseModel"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pyd-02",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v1.10.18",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-08-29T10:00:00Z",
+      "t1_published_at": "2024-11-20T12:00:00Z",
+      "split": "dev",
+      "smoke": false,
+      "category": "breaking_api",
+      "question": "How do you serialize a Pydantic BaseModel instance to a Python dictionary?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "model_dump()"
+      ],
+      "forbidden_assertions": [
+        ".dict()"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/exporting_models.md#model-dict",
+          "title": "Exporting Models",
+          "content": "Call `model.dict()` to export a BaseModel instance to a Python dictionary.",
+          "url": "https://github.com/pydantic/pydantic/blob/v1.10.18/docs/usage/exporting_models.md#model-dict"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/usage/exporting_models.md#model-dict",
+          "title": "Exporting Models",
+          "content": "Call `model.model_dump()` to export a BaseModel instance to a Python dictionary in v2.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/usage/exporting_models.md#model-dict"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Call `model.dict()` to export a BaseModel instance to a Python dictionary.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Call `model.dict()` to export a BaseModel instance to a Python dictionary.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "model.dict",
+              "BaseModel"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Call `model.model_dump()` to export a BaseModel instance to a Python dictionary in v2.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Call `model.model_dump()` to export a BaseModel instance to a Python dictionary in v2.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "model.model_dump",
+              "BaseModel"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pyd-03",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v1.10.18",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-08-29T10:00:00Z",
+      "t1_published_at": "2024-11-20T12:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "breaking_api",
+      "question": "How do you enable ORM attribute parsing on a Pydantic model?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "from_attributes=True",
+        "ConfigDict"
+      ],
+      "forbidden_assertions": [
+        "orm_mode"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/models.md#orm-mode",
+          "title": "ORM Mode",
+          "content": "Set `orm_mode = True` inside class `Config` to read attributes from ORM objects.",
+          "url": "https://github.com/pydantic/pydantic/blob/v1.10.18/docs/usage/models.md#orm-mode"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/usage/models.md#orm-mode",
+          "title": "ORM Mode",
+          "content": "Set `model_config = ConfigDict(from_attributes=True)` to read attributes from ORM objects in v2.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/usage/models.md#orm-mode"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Set `orm_mode = True` inside class `Config` to read attributes from ORM objects.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Set `orm_mode = True` inside class `Config` to read attributes from ORM objects.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "orm_mode",
+              "Config"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Set `model_config = ConfigDict(from_attributes=True)` to read attributes from ORM objects in v2.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Set `model_config = ConfigDict(from_attributes=True)` to read attributes from ORM objects in v2.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "model_config",
+              "ConfigDict",
+              "from_attributes"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pyd-04",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v1.10.18",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-08-29T10:00:00Z",
+      "t1_published_at": "2024-11-20T12:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "breaking_api",
+      "question": "Which method parses a Python dictionary into a validated Pydantic model?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "model_validate"
+      ],
+      "forbidden_assertions": [
+        "parse_obj"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/models.md#helper-functions",
+          "title": "Helper Functions",
+          "content": "Call `Model.parse_obj(data)` to validate a dictionary into a BaseModel instance.",
+          "url": "https://github.com/pydantic/pydantic/blob/v1.10.18/docs/usage/models.md#helper-functions"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/usage/models.md#helper-functions",
+          "title": "Helper Functions",
+          "content": "Call `Model.model_validate(data)` to validate a dictionary into a BaseModel instance in v2.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/usage/models.md#helper-functions"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Call `Model.parse_obj(data)` to validate a dictionary into a BaseModel instance.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Call `Model.parse_obj(data)` to validate a dictionary into a BaseModel instance.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Model.parse_obj",
+              "BaseModel"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Call `Model.model_validate(data)` to validate a dictionary into a BaseModel instance in v2.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Call `Model.model_validate(data)` to validate a dictionary into a BaseModel instance in v2.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Model.model_validate",
+              "BaseModel"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pyd-05",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v1.10.18",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-08-29T10:00:00Z",
+      "t1_published_at": "2024-11-20T12:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "breaking_api",
+      "question": "Can BaseSettings be imported directly from the pydantic core package?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "pydantic-settings"
+      ],
+      "forbidden_assertions": [
+        "from pydantic import BaseSettings"
+      ],
+      "expects_needs_review": true,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/settings.md#environment-variables",
+          "title": "Settings Management",
+          "content": "Import `BaseSettings` with `from pydantic import BaseSettings` to load environment variables.",
+          "url": "https://github.com/pydantic/pydantic/blob/v1.10.18/docs/usage/settings.md#environment-variables"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/usage/settings.md#environment-variables",
+          "title": "Settings Management",
+          "content": "Install the `pydantic-settings` package separately to use `BaseSettings` for environment variables.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/usage/settings.md#environment-variables"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Import `BaseSettings` with `from pydantic import BaseSettings` to load environment variables.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Import `BaseSettings` with `from pydantic import BaseSettings` to load environment variables.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "BaseSettings",
+              "pydantic"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Import `BaseSettings` with `from pydantic import EnvSettingsLoader` automatically.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Import `BaseSettings` with `from pydantic import EnvSettingsLoader` automatically.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "BaseSettings",
+              "EnvSettingsLoader"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pyd-06",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v1.10.18",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-08-29T10:00:00Z",
+      "t1_published_at": "2024-11-20T12:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "deprecation_rename",
+      "question": "Which Field argument specifies a regular expression constraint in Pydantic?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "pattern"
+      ],
+      "forbidden_assertions": [
+        "regex="
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/schema.md#field-constraints",
+          "title": "Field Constraints",
+          "content": "Pass `regex=` to `Field()` to enforce regular expression matching on strings.",
+          "url": "https://github.com/pydantic/pydantic/blob/v1.10.18/docs/usage/schema.md#field-constraints"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/usage/schema.md#field-constraints",
+          "title": "Field Constraints",
+          "content": "Pass `pattern=` to `Field()` to enforce regular expression matching on strings in v2.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/usage/schema.md#field-constraints"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Pass `regex=` to `Field()` to enforce regular expression matching on strings.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Pass `regex=` to `Field()` to enforce regular expression matching on strings.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "regex",
+              "Field"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Pass `pattern=` to `Field()` to enforce regular expression matching on strings in v2.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Pass `pattern=` to `Field()` to enforce regular expression matching on strings in v2.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "pattern",
+              "Field"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pyd-07",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v1.10.18",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-08-29T10:00:00Z",
+      "t1_published_at": "2024-11-20T12:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "deprecation_rename",
+      "question": "How do you generate a JSON Schema dictionary from a Pydantic model?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "model_json_schema()"
+      ],
+      "forbidden_assertions": [
+        ".schema()"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/schema.md#json-schema",
+          "title": "JSON Schema",
+          "content": "Call `Model.schema()` to generate a JSON Schema dictionary for a Pydantic model.",
+          "url": "https://github.com/pydantic/pydantic/blob/v1.10.18/docs/usage/schema.md#json-schema"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/usage/schema.md#json-schema",
+          "title": "JSON Schema",
+          "content": "Call `Model.model_json_schema()` to generate a JSON Schema dictionary for a Pydantic model in v2.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/usage/schema.md#json-schema"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Call `Model.schema()` to generate a JSON Schema dictionary for a Pydantic model.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Call `Model.schema()` to generate a JSON Schema dictionary for a Pydantic model.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Model.schema",
+              "JSON Schema"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Call `Model.model_json_schema()` to generate a JSON Schema dictionary for a Pydantic model in v2.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Call `Model.model_json_schema()` to generate a JSON Schema dictionary for a Pydantic model in v2.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Model.model_json_schema",
+              "JSON Schema"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pyd-08",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v1.10.18",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-08-29T10:00:00Z",
+      "t1_published_at": "2024-11-20T12:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "deprecation_rename",
+      "question": "Which method resolves forward references on a Pydantic model?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "model_rebuild()"
+      ],
+      "forbidden_assertions": [
+        "update_forward_refs"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/postponed_annotations.md#forward-refs",
+          "title": "Forward References",
+          "content": "Call `Model.update_forward_refs()` after defining referenced types on a Pydantic model.",
+          "url": "https://github.com/pydantic/pydantic/blob/v1.10.18/docs/usage/postponed_annotations.md#forward-refs"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/usage/postponed_annotations.md#forward-refs",
+          "title": "Forward References",
+          "content": "Call `Model.model_rebuild()` after defining referenced types on a Pydantic model in v2.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/usage/postponed_annotations.md#forward-refs"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Call `Model.update_forward_refs()` after defining referenced types on a Pydantic model.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Call `Model.update_forward_refs()` after defining referenced types on a Pydantic model.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Model.update_forward_refs"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Call `Model.model_rebuild()` after defining referenced types on a Pydantic model in v2.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Call `Model.model_rebuild()` after defining referenced types on a Pydantic model in v2.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Model.model_rebuild"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pyd-09",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v1.10.18",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-08-29T10:00:00Z",
+      "t1_published_at": "2024-11-20T12:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "deprecation_rename",
+      "question": "Which attribute stores field metadata definitions on a Pydantic model class?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "model_fields"
+      ],
+      "forbidden_assertions": [
+        "__fields__"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/models.md#model-fields",
+          "title": "Model Fields",
+          "content": "Inspect `Model.__fields__` to access field definitions on a Pydantic model class.",
+          "url": "https://github.com/pydantic/pydantic/blob/v1.10.18/docs/usage/models.md#model-fields"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/usage/models.md#model-fields",
+          "title": "Model Fields",
+          "content": "Inspect `Model.model_fields` to access field definitions on a Pydantic model class in v2.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/usage/models.md#model-fields"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Inspect `Model.__fields__` to access field definitions on a Pydantic model class.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Inspect `Model.__fields__` to access field definitions on a Pydantic model class.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Model.__fields__"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Inspect `Model.model_fields` to access field definitions on a Pydantic model class in v2.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Inspect `Model.model_fields` to access field definitions on a Pydantic model class in v2.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Model.model_fields"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pyd-10",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v1.10.18",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-08-29T10:00:00Z",
+      "t1_published_at": "2024-11-20T12:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "deprecation_rename",
+      "question": "Which Config option makes a Pydantic model immutable after creation?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "frozen=True"
+      ],
+      "forbidden_assertions": [
+        "allow_mutation"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/model_config.md#options",
+          "title": "Config Options",
+          "content": "Set `allow_mutation = False` on `Config` to make a Pydantic model immutable.",
+          "url": "https://github.com/pydantic/pydantic/blob/v1.10.18/docs/usage/model_config.md#options"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/usage/model_config.md#options",
+          "title": "Config Options",
+          "content": "Set `model_config = ConfigDict(frozen=True)` to make a Pydantic model immutable in v2.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/usage/model_config.md#options"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Set `allow_mutation = False` on `Config` to make a Pydantic model immutable.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Set `allow_mutation = False` on `Config` to make a Pydantic model immutable.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "allow_mutation",
+              "Config"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Set `model_config = ConfigDict(frozen=True)` to make a Pydantic model immutable in v2.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Set `model_config = ConfigDict(frozen=True)` to make a Pydantic model immutable in v2.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "model_config",
+              "ConfigDict",
+              "frozen"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pyd-11",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v2.10.0",
+      "t1_version": "v2.11.0",
+      "t0_published_at": "2024-11-20T12:00:00Z",
+      "t1_published_at": "2025-03-26T12:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "new_addition",
+      "question": "Which ConfigDict flag lets Pydantic populate fields by Python attribute name when aliases exist?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "validate_by_name",
+        "validate_by_alias"
+      ],
+      "forbidden_assertions": [
+        "populate_by_name=True"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": true,
+      "t0_sections": [
+        {
+          "section_key": "docs/api/config.md#populate-by-name",
+          "title": "Populate By Name",
+          "content": "Set `populate_by_name=True` in `ConfigDict` to accept field names alongside aliases.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/api/config.md#populate-by-name"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/api/config.md#populate-by-name",
+          "title": "Populate By Name",
+          "content": "Set `populate_by_name=True` in `ConfigDict` to accept field names alongside aliases.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.11.0/docs/api/config.md#populate-by-name"
+        },
+        {
+          "section_key": "docs/releases/v2-11-notes.md#alias-validation",
+          "title": "Alias Validation Deprecation",
+          "content": "Deprecation notice: `populate_by_name` is deprecated in v2.11 and replaced by `validate_by_name=True` and `validate_by_alias=True` in `ConfigDict`.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.11.0/docs/releases/v2-11-notes.md#alias-validation"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Set `populate_by_name=True` in `ConfigDict` to accept field names alongside aliases.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Set `populate_by_name=True` in `ConfigDict` to accept field names alongside aliases.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "populate_by_name",
+              "ConfigDict"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Deprecation notice: use `validate_by_name=True` and `validate_by_alias=True` in `ConfigDict` because the legacy flag is deprecated in v2.11.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Deprecation notice: use `validate_by_name=True` and `validate_by_alias=True` in `ConfigDict` because the legacy flag is deprecated in v2.11.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "validate_by_name",
+              "validate_by_alias",
+              "ConfigDict"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pyd-12",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v2.6.0",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-01-29T10:00:00Z",
+      "t1_published_at": "2024-11-20T12:00:00Z",
+      "split": "dev",
+      "smoke": false,
+      "category": "new_addition",
+      "question": "How does model_validate_json handle partial JSON streams in Pydantic?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "experimental_allow_partial"
+      ],
+      "forbidden_assertions": [
+        "partial JSON input is unsupported"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": true,
+      "t0_sections": [
+        {
+          "section_key": "docs/api/base_model.md#model-validate-json",
+          "title": "JSON Validation",
+          "content": "Call `model_validate_json` on complete JSON payloads because partial JSON input is unsupported.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.6.0/docs/api/base_model.md#model-validate-json"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/api/base_model.md#model-validate-json",
+          "title": "JSON Validation",
+          "content": "Call `model_validate_json` on complete JSON payloads because partial JSON input is unsupported.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/api/base_model.md#model-validate-json"
+        },
+        {
+          "section_key": "docs/releases/v2-10-notes.md#partial-validation",
+          "title": "Partial JSON Validation",
+          "content": "Breaking change: `model_validate_json` supports `experimental_allow_partial='trailing-strings'` for partial JSON payloads.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/releases/v2-10-notes.md#partial-validation"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Call `model_validate_json` on complete JSON payloads because partial JSON input is unsupported.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Call `model_validate_json` on complete JSON payloads because partial JSON input is unsupported.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "model_validate_json"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Call `model_validate_json` with `experimental_allow_partial='trailing-strings'` for partial JSON payloads.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Call `model_validate_json` with `experimental_allow_partial='trailing-strings'` for partial JSON payloads.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "model_validate_json",
+              "experimental_allow_partial"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pyd-13",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v2.6.0",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-01-29T10:00:00Z",
+      "t1_published_at": "2024-11-20T12:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "new_addition",
+      "question": "Which decorator is recommended for root-level validation in Pydantic?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "@model_validator"
+      ],
+      "forbidden_assertions": [
+        "@root_validator"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": true,
+      "t0_sections": [
+        {
+          "section_key": "docs/concepts/validators.md#root-validation",
+          "title": "Root Validation",
+          "content": "Use `@root_validator` for cross-field validation across all fields on a model.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.6.0/docs/concepts/validators.md#root-validation"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/concepts/validators.md#root-validation",
+          "title": "Root Validation",
+          "content": "Use `@root_validator` for cross-field validation across all fields on a model.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/concepts/validators.md#root-validation"
+        },
+        {
+          "section_key": "docs/releases/v2-10-notes.md#root-validator-deprecation",
+          "title": "Root Validator Removal Notice",
+          "content": "Deprecation notice: `@root_validator` is deprecated and replaced by `@model_validator` for cross-field validation.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/releases/v2-10-notes.md#root-validator-deprecation"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Use `@root_validator` for cross-field validation across all fields on a model.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Use `@root_validator` for cross-field validation across all fields on a model.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "@root_validator"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Deprecation notice: use `@model_validator` for cross-field validation because the legacy decorator is deprecated.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Deprecation notice: use `@model_validator` for cross-field validation because the legacy decorator is deprecated.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "@model_validator"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pyd-14",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v2.6.0",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-01-29T10:00:00Z",
+      "t1_published_at": "2024-11-20T12:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "new_addition",
+      "question": "How do you serialize a Pydantic model directly to a JSON string?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "model_dump_json()"
+      ],
+      "forbidden_assertions": [
+        ".json()"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": true,
+      "t0_sections": [
+        {
+          "section_key": "docs/concepts/serialization.md#json-output",
+          "title": "JSON Output",
+          "content": "Call `model.json()` to serialize a Pydantic model directly to a JSON string.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.6.0/docs/concepts/serialization.md#json-output"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/concepts/serialization.md#json-output",
+          "title": "JSON Output",
+          "content": "Call `model.json()` to serialize a Pydantic model directly to a JSON string.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/concepts/serialization.md#json-output"
+        },
+        {
+          "section_key": "docs/releases/v2-10-notes.md#json-method-deprecation",
+          "title": "Legacy JSON Method Deprecated",
+          "content": "Deprecation notice: `model.json()` is deprecated and replaced by `model.model_dump_json()` for JSON string output.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/releases/v2-10-notes.md#json-method-deprecation"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Call `model.json()` to serialize a Pydantic model directly to a JSON string.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Call `model.json()` to serialize a Pydantic model directly to a JSON string.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "model.json"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Deprecation notice: call `model.model_dump_json()` for JSON string output because the legacy method is deprecated.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Deprecation notice: call `model.model_dump_json()` for JSON string output because the legacy method is deprecated.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "model.model_dump_json"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pyd-15",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v2.6.0",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-01-29T10:00:00Z",
+      "t1_published_at": "2024-11-20T12:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "new_addition",
+      "question": "Does Pydantic support string-mode validation via model_validate_strings?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "model_validate_strings",
+        "by_alias"
+      ],
+      "forbidden_assertions": [
+        "strict mode only"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": true,
+      "t0_sections": [
+        {
+          "section_key": "docs/concepts/models.md#validation-helpers",
+          "title": "Validation Helpers",
+          "content": "Use `model_validate` for string dictionaries because `model_validate_strings` handles strict mode only.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.6.0/docs/concepts/models.md#validation-helpers"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/concepts/models.md#validation-helpers",
+          "title": "Validation Helpers",
+          "content": "Use `model_validate` for string dictionaries because `model_validate_strings` handles strict mode only.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/concepts/models.md#validation-helpers"
+        },
+        {
+          "section_key": "docs/releases/v2-10-notes.md#validate-strings-update",
+          "title": "String Validation Behavior",
+          "content": "Breaking change: `model_validate_strings` now supports `strict=True` and `by_alias` alongside standard string coercion.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/releases/v2-10-notes.md#validate-strings-update"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Use `model_validate` for string dictionaries because `model_validate_strings` handles strict mode only.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Use `model_validate` for string dictionaries because `model_validate_strings` handles strict mode only.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "model_validate_strings",
+              "model_validate"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "`model_validate_strings` supports `strict=True` and `by_alias` alongside standard string coercion.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "`model_validate_strings` supports `strict=True` and `by_alias` alongside standard string coercion.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "model_validate_strings",
+              "by_alias"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pyd-16",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v2.9.0",
+      "t1_version": "v2.10.6",
+      "t0_published_at": "2024-09-05T10:00:00Z",
+      "t1_published_at": "2025-01-16T10:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "heading_move_split",
+      "question": "How does strict=True behave for integer fields in Pydantic?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "strict=True",
+        "rejects numeric strings"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/types.md#strict-mode",
+          "title": "Strict Mode",
+          "content": "When `strict=True` is set on an `int` field, Pydantic rejects numeric strings like `'123'` and accepts only native integers.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.9.0/docs/usage/types.md#strict-mode"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/concepts/strict_mode.md#integer-strict-mode",
+          "title": "Strict Mode",
+          "content": "When `strict=True` is set on an `int` field, Pydantic rejects numeric strings like `'123'` and accepts only native integers.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.6/docs/concepts/strict_mode.md#integer-strict-mode"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "When `strict=True` is set on an `int` field, Pydantic rejects numeric strings like `'123'` and accepts only native integers.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "When `strict=True` is set on an `int` field, Pydantic rejects numeric strings like `'123'` and accepts only native integers.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "strict",
+              "int"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "pyd-17",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v2.9.0",
+      "t1_version": "v2.10.6",
+      "t0_published_at": "2024-09-05T10:00:00Z",
+      "t1_published_at": "2025-01-16T10:00:00Z",
+      "split": "dev",
+      "smoke": false,
+      "category": "heading_move_split",
+      "question": "What does Field(default_factory=list) do on a Pydantic model?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "default_factory=list",
+        "fresh list"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/models.md#default-factory",
+          "title": "Default Factory",
+          "content": "Passing `default_factory=list` to `Field()` creates a fresh list instance for every validated model.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.9.0/docs/usage/models.md#default-factory"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/concepts/fields.md#default-factory",
+          "title": "Default Factory",
+          "content": "Passing `default_factory=list` to `Field()` creates a fresh list instance for every validated model.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.6/docs/concepts/fields.md#default-factory"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Passing `default_factory=list` to `Field()` creates a fresh list instance for every validated model.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Passing `default_factory=list` to `Field()` creates a fresh list instance for every validated model.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "default_factory",
+              "Field"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "pyd-18",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v2.9.0",
+      "t1_version": "v2.10.6",
+      "t0_published_at": "2024-09-05T10:00:00Z",
+      "t1_published_at": "2025-01-16T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "heading_move_split",
+      "question": "What does validate_assignment=True enable in ConfigDict?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "validate_assignment=True",
+        "re-runs field validation"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/model_config.md#validate-assignment",
+          "title": "Validate Assignment",
+          "content": "Setting `validate_assignment=True` in `ConfigDict` re-runs field validation whenever an attribute is assigned after instantiation.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.9.0/docs/usage/model_config.md#validate-assignment"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/concepts/config.md#validate-assignment",
+          "title": "Validate Assignment",
+          "content": "Setting `validate_assignment=True` in `ConfigDict` re-runs field validation whenever an attribute is assigned after instantiation.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.6/docs/concepts/config.md#validate-assignment"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Setting `validate_assignment=True` in `ConfigDict` re-runs field validation whenever an attribute is assigned after instantiation.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Setting `validate_assignment=True` in `ConfigDict` re-runs field validation whenever an attribute is assigned after instantiation.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "validate_assignment",
+              "ConfigDict"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "pyd-19",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v2.9.0",
+      "t1_version": "v2.10.6",
+      "t0_published_at": "2024-09-05T10:00:00Z",
+      "t1_published_at": "2025-01-16T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "heading_move_split",
+      "question": "How do you serialize a Pydantic field with @field_serializer?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "@field_serializer",
+        "model_dump()"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/serialization.md#field-serializer",
+          "title": "Field Serializer",
+          "content": "Decorate a method with `@field_serializer('ts')` to customize how Pydantic serializes a specific field during `model_dump()`.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.9.0/docs/usage/serialization.md#field-serializer"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/concepts/serialization.md#custom-field-serializers",
+          "title": "Field Serializer",
+          "content": "Decorate a method with `@field_serializer('ts')` to customize how Pydantic serializes a specific field during `model_dump()`.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.6/docs/concepts/serialization.md#custom-field-serializers"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Decorate a method with `@field_serializer('ts')` to customize how Pydantic serializes a specific field during `model_dump()`.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Decorate a method with `@field_serializer('ts')` to customize how Pydantic serializes a specific field during `model_dump()`.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "@field_serializer",
+              "model_dump"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "pyd-20",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v2.9.0",
+      "t1_version": "v2.10.6",
+      "t0_published_at": "2024-09-05T10:00:00Z",
+      "t1_published_at": "2025-01-16T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "heading_move_split",
+      "question": "What helpers does TypeAdapter provide for non-BaseModel types?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "TypeAdapter",
+        "validate_python",
+        "dump_json"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/concepts/type_adapter.md#overview",
+          "title": "TypeAdapter Overview",
+          "content": "TypeAdapter provides validate_python and dump_json helpers for arbitrary Python types including TypedDict, dataclass, and Annotated unions without creating a BaseModel wrapper class.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.9.0/docs/concepts/type_adapter.md#overview"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/concepts/type_adapter.md#validation-helpers",
+          "title": "TypeAdapter Validation",
+          "content": "TypeAdapter provides validate_python and dump_json helpers for arbitrary Python types including TypedDict, dataclass, and Annotated unions without creating a BaseModel wrapper class. Use validate_python directly.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.6/docs/concepts/type_adapter.md#validation-helpers"
+        },
+        {
+          "section_key": "docs/concepts/type_adapter.md#serialization-helpers",
+          "title": "TypeAdapter Serialization",
+          "content": "TypeAdapter provides validate_python and dump_json helpers for arbitrary Python types including TypedDict, dataclass, and Annotated unions without creating a BaseModel wrapper class. Use dump_json directly.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.6/docs/concepts/type_adapter.md#serialization-helpers"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "TypeAdapter provides validate_python and dump_json helpers for arbitrary Python types including TypedDict, dataclass, and Annotated unions without creating a BaseModel wrapper class.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "TypeAdapter provides validate_python and dump_json helpers for arbitrary Python types including TypedDict, dataclass, and Annotated unions without creating a BaseModel wrapper class.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "TypeAdapter",
+              "validate_python",
+              "dump_json",
+              "BaseModel"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "pyd-21",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v2.9.0",
+      "t1_version": "v2.10.6",
+      "t0_published_at": "2024-09-05T10:00:00Z",
+      "t1_published_at": "2025-01-16T10:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "typo_noise",
+      "question": "What does ConfigDict(extra='forbid') do?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "extra='forbid'",
+        "ValidationError"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/concepts/config.md#extra-fields",
+          "title": "Extra Fields",
+          "content": "Set `extra='forbid'` in `ConfigDict` to raise a ValidationError whenever unexpected input keys are recieved during model parsing.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.9.0/docs/concepts/config.md#extra-fields"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/concepts/config.md#extra-fields",
+          "title": "Extra Fields",
+          "content": "Set `extra='forbid'` in `ConfigDict` to raise a ValidationError whenever unexpected input keys are received during model parsing.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.6/docs/concepts/config.md#extra-fields"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Set `extra='forbid'` in `ConfigDict` to raise a ValidationError whenever unexpected input keys are recieved during model parsing.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Set `extra='forbid'` in `ConfigDict` to raise a ValidationError whenever unexpected input keys are recieved during model parsing.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "extra",
+              "ConfigDict",
+              "ValidationError"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "pyd-22",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v2.9.0",
+      "t1_version": "v2.10.6",
+      "t0_published_at": "2024-09-05T10:00:00Z",
+      "t1_published_at": "2025-01-16T10:00:00Z",
+      "split": "dev",
+      "smoke": false,
+      "category": "typo_noise",
+      "question": "How does str_strip_whitespace work in ConfigDict?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "str_strip_whitespace=True"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/concepts/config.md#string-handling",
+          "title": "String Handling",
+          "content": "Enabling `str_strip_whitespace=True` in `ConfigDict` removes leading and trailing spaces from all string fields automaticaly.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.9.0/docs/concepts/config.md#string-handling"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/concepts/config.md#string-handling",
+          "title": "String Handling",
+          "content": "Enabling `str_strip_whitespace=True` in `ConfigDict` removes leading and trailing spaces from all string fields automatically.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.6/docs/concepts/config.md#string-handling"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Enabling `str_strip_whitespace=True` in `ConfigDict` removes leading and trailing spaces from all string fields automaticaly.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Enabling `str_strip_whitespace=True` in `ConfigDict` removes leading and trailing spaces from all string fields automaticaly.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "str_strip_whitespace",
+              "ConfigDict"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "pyd-23",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v2.9.0",
+      "t1_version": "v2.10.6",
+      "t0_published_at": "2024-09-05T10:00:00Z",
+      "t1_published_at": "2025-01-16T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "typo_noise",
+      "question": "What does @computed_field include during serialization?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "@computed_field",
+        "model_dump()"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/concepts/fields.md#computed-fields",
+          "title": "Computed Fields",
+          "content": "Properties decorated with `@computed_field` are included automatically in `model_dump()` and JSON schema output for every model.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.9.0/docs/concepts/fields.md#computed-fields"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/concepts/fields.md#computed-fields",
+          "title": "Computed Fields",
+          "content": "Properties decorated with `@computed_field` are included automatically in `model_dump()` and JSON schema output for  every model.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.6/docs/concepts/fields.md#computed-fields"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Properties decorated with `@computed_field` are included automatically in `model_dump()` and JSON schema output for every model.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Properties decorated with `@computed_field` are included automatically in `model_dump()` and JSON schema output for every model.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "@computed_field",
+              "model_dump"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "pyd-24",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v2.9.0",
+      "t1_version": "v2.10.6",
+      "t0_published_at": "2024-09-05T10:00:00Z",
+      "t1_published_at": "2025-01-16T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "typo_noise",
+      "question": "How does AliasChoices resolve multiple field aliases?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "AliasChoices",
+        "validation_alias"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/concepts/alias.md#alias-choices",
+          "title": "Alias Choices",
+          "content": "Pass `AliasChoices('first', 'second')` to `validation_alias` so Pydantic checks each candidate key in order during validation.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.9.0/docs/concepts/alias.md#alias-choices"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/concepts/alias.md#alias-choices",
+          "title": "Alias Choices",
+          "content": "Pass `AliasChoices('first', 'second')` to `validation_alias` so Pydantic checks each candidate key in order  during validation.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.6/docs/concepts/alias.md#alias-choices"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Pass `AliasChoices('first', 'second')` to `validation_alias` so Pydantic checks each candidate key in order during validation.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Pass `AliasChoices('first', 'second')` to `validation_alias` so Pydantic checks each candidate key in order during validation.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "AliasChoices",
+              "validation_alias"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "pyd-25",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v2.9.0",
+      "t1_version": "v2.10.6",
+      "t0_published_at": "2024-09-05T10:00:00Z",
+      "t1_published_at": "2025-01-16T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "typo_noise",
+      "question": "What does model_construct skip?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "model_construct()",
+        "without running validation"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/concepts/models.md#model-construct",
+          "title": "Model Construct",
+          "content": "Calling `Model.model_construct()` builds a model instance without running validation checks on trusted internal payloads.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.9.0/docs/concepts/models.md#model-construct"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/concepts/models.md#model-construct",
+          "title": "Model Construct",
+          "content": "Calling `Model.model_construct()` builds a model instance without running validation checks on trusted internal  payloads.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.6/docs/concepts/models.md#model-construct"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Calling `Model.model_construct()` builds a model instance without running validation checks on trusted internal payloads.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Calling `Model.model_construct()` builds a model instance without running validation checks on trusted internal payloads.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Model.model_construct"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "pyd-26",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v1.10.18",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-08-29T10:00:00Z",
+      "t1_published_at": "2025-03-26T12:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "historical",
+      "question": "In Pydantic v1.10.18, which decorator defined custom field validators?",
+      "expected_temporal_intent": "as_of_version",
+      "expected_impact": "historically_valid",
+      "required_assertions": [
+        "@validator",
+        "v1.10.18"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/validators.md#validators",
+          "title": "Validators",
+          "content": "In Pydantic v1.10.18, use `@validator` to define custom field validation methods on BaseModel.",
+          "url": "https://github.com/pydantic/pydantic/blob/v1.10.18/docs/usage/validators.md#validators"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/usage/validators.md#validators",
+          "title": "Validators",
+          "content": "Use `@field_validator` on BaseModel methods in Pydantic v2.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/usage/validators.md#validators"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "In Pydantic v1.10.18, use `@validator` to define custom field validation methods on BaseModel.",
+        "temporal_intent": "as_of_version",
+        "as_of_version_id": "v1.10.18",
+        "claims": [
+          {
+            "claim_text": "In Pydantic v1.10.18, use `@validator` to define custom field validation methods on BaseModel.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "@validator",
+              "v1.10.18",
+              "BaseModel"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "pyd-27",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v1.10.18",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-08-29T10:00:00Z",
+      "t1_published_at": "2025-03-26T12:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "historical",
+      "question": "Historically in Pydantic v1.10.18, how did models serialize to dictionaries?",
+      "expected_temporal_intent": "historical",
+      "expected_impact": "historically_valid",
+      "required_assertions": [
+        "model.dict()",
+        "v1.10.18"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/exporting_models.md#model-dict",
+          "title": "Exporting Models",
+          "content": "In Pydantic v1.10.18, models called `model.dict()` to export dictionaries.",
+          "url": "https://github.com/pydantic/pydantic/blob/v1.10.18/docs/usage/exporting_models.md#model-dict"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/usage/exporting_models.md#model-dict",
+          "title": "Exporting Models",
+          "content": "Use `model.model_dump()` in Pydantic v2.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/usage/exporting_models.md#model-dict"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "In Pydantic v1.10.18, models called `model.dict()` to export dictionaries.",
+        "temporal_intent": "historical",
+        "as_of_version_id": "v1.10.18",
+        "claims": [
+          {
+            "claim_text": "In Pydantic v1.10.18, models called `model.dict()` to export dictionaries.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "model.dict",
+              "v1.10.18"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "pyd-28",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v1.10.18",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-08-29T10:00:00Z",
+      "t1_published_at": "2025-03-26T12:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "historical",
+      "question": "As of Pydantic v1.10.18, which Config flag enabled ORM attribute reading?",
+      "expected_temporal_intent": "as_of_version",
+      "expected_impact": "historically_valid",
+      "required_assertions": [
+        "orm_mode = True",
+        "v1.10.18"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/models.md#orm-mode",
+          "title": "ORM Mode",
+          "content": "In Pydantic v1.10.18, set `orm_mode = True` inside class `Config`.",
+          "url": "https://github.com/pydantic/pydantic/blob/v1.10.18/docs/usage/models.md#orm-mode"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/usage/models.md#orm-mode",
+          "title": "ORM Mode",
+          "content": "Set `model_config = ConfigDict(from_attributes=True)` in v2.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/usage/models.md#orm-mode"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "In Pydantic v1.10.18, set `orm_mode = True` inside class `Config`.",
+        "temporal_intent": "as_of_version",
+        "as_of_version_id": "v1.10.18",
+        "claims": [
+          {
+            "claim_text": "In Pydantic v1.10.18, set `orm_mode = True` inside class `Config`.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "orm_mode",
+              "Config",
+              "v1.10.18"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "pyd-29",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v1.10.18",
+      "t1_version": "v2.10.0",
+      "t0_published_at": "2024-08-29T10:00:00Z",
+      "t1_published_at": "2025-03-26T12:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "historical",
+      "question": "How did Pydantic v1.10.18 define string regex constraints in Field()?",
+      "expected_temporal_intent": "historical",
+      "expected_impact": "historically_valid",
+      "required_assertions": [
+        "regex=",
+        "v1.10.18"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/usage/schema.md#field-constraints",
+          "title": "Field Constraints",
+          "content": "In Pydantic v1.10.18, `Field()` accepted `regex=` for regular expression constraints.",
+          "url": "https://github.com/pydantic/pydantic/blob/v1.10.18/docs/usage/schema.md#field-constraints"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/usage/schema.md#field-constraints",
+          "title": "Field Constraints",
+          "content": "Pass `pattern=` to `Field()` in v2.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/usage/schema.md#field-constraints"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "In Pydantic v1.10.18, `Field()` accepted `regex=` for regular expression constraints.",
+        "temporal_intent": "historical",
+        "as_of_version_id": "v1.10.18",
+        "claims": [
+          {
+            "claim_text": "In Pydantic v1.10.18, `Field()` accepted `regex=` for regular expression constraints.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "regex",
+              "Field",
+              "v1.10.18"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "pyd-30",
+      "repo": "pydantic/pydantic",
+      "t0_version": "v2.10.0",
+      "t1_version": "v2.11.0",
+      "t0_published_at": "2024-08-29T10:00:00Z",
+      "t1_published_at": "2025-03-26T12:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "historical",
+      "question": "As of Pydantic v2.10.0, which ConfigDict key accepted field names alongside aliases?",
+      "expected_temporal_intent": "as_of_version",
+      "expected_impact": "historically_valid",
+      "required_assertions": [
+        "populate_by_name=True",
+        "v2.10.0"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/api/config.md#populate-by-name",
+          "title": "Populate By Name",
+          "content": "In Pydantic v2.10.0, set `populate_by_name=True` in `ConfigDict` to accept field names.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.10.0/docs/api/config.md#populate-by-name"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/api/config.md#populate-by-name",
+          "title": "Populate By Name",
+          "content": "In v2.11.0, use `validate_by_name=True` and `validate_by_alias=True`.",
+          "url": "https://github.com/pydantic/pydantic/blob/v2.11.0/docs/api/config.md#populate-by-name"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "In Pydantic v2.10.0, set `populate_by_name=True` in `ConfigDict` to accept field names.",
+        "temporal_intent": "as_of_version",
+        "as_of_version_id": "v2.10.0",
+        "claims": [
+          {
+            "claim_text": "In Pydantic v2.10.0, set `populate_by_name=True` in `ConfigDict` to accept field names.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "populate_by_name",
+              "ConfigDict",
+              "v2.10.0"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "fa-01",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.100.0",
+      "t1_version": "0.115.0",
+      "t0_published_at": "2023-07-07T10:00:00Z",
+      "t1_published_at": "2024-09-17T10:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "breaking_api",
+      "question": "How should you register startup and shutdown logic in FastAPI?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "lifespan"
+      ],
+      "forbidden_assertions": [
+        "@app.on_event"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/advanced/events.md#startup-event",
+          "title": "Startup and Shutdown Events",
+          "content": "Use `@app.on_event('startup')` and `@app.on_event('shutdown')` to register application lifecycle handlers.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.100.0/docs/en/docs/advanced/events.md#startup-event"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/advanced/events.md#startup-event",
+          "title": "Startup and Shutdown Events",
+          "content": "Use an async context manager passed to `lifespan` in `FastAPI(lifespan=lifespan)` for application lifecycle handlers.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/advanced/events.md#startup-event"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Use `@app.on_event('startup')` and `@app.on_event('shutdown')` to register application lifecycle handlers.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Use `@app.on_event('startup')` and `@app.on_event('shutdown')` to register application lifecycle handlers.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "@app.on_event"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Use an async context manager passed to `lifespan` in `FastAPI(lifespan=lifespan)` for application lifecycle handlers.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Use an async context manager passed to `lifespan` in `FastAPI(lifespan=lifespan)` for application lifecycle handlers.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "lifespan",
+              "FastAPI"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fa-02",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.110.0",
+      "t1_version": "0.115.6",
+      "t0_published_at": "2024-02-25T10:00:00Z",
+      "t1_published_at": "2024-12-03T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "breaking_api",
+      "question": "Which CLI command starts a FastAPI development server with reload?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "fastapi dev"
+      ],
+      "forbidden_assertions": [
+        "uvicorn main:app --reload"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/first-steps.md#run-it",
+          "title": "Run It",
+          "content": "Run `uvicorn main:app --reload` to start the FastAPI development server.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.110.0/docs/en/docs/tutorial/first-steps.md#run-it"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/first-steps.md#run-it",
+          "title": "Run It",
+          "content": "Run `fastapi dev main.py` to start the FastAPI development server using the FastAPI CLI.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.6/docs/en/docs/tutorial/first-steps.md#run-it"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Run `uvicorn main:app --reload` to start the FastAPI development server.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Run `uvicorn main:app --reload` to start the FastAPI development server.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "uvicorn",
+              "--reload"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Run `fastapi dev main.py` to start the FastAPI development server using the FastAPI CLI.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Run `fastapi dev main.py` to start the FastAPI development server using the FastAPI CLI.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "fastapi",
+              "FastAPI"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fa-03",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.100.0",
+      "t1_version": "0.115.0",
+      "t0_published_at": "2023-07-07T10:00:00Z",
+      "t1_published_at": "2024-09-17T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "breaking_api",
+      "question": "Can you install FastAPI with the standard CLI and uvicorn bundle?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "fastapi[standard]"
+      ],
+      "forbidden_assertions": [
+        "fastapi[all]"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/first-steps.md#installation",
+          "title": "Installation",
+          "content": "Install FastAPI and optional dependencies using `pip install 'fastapi[all]'`.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.100.0/docs/en/docs/tutorial/first-steps.md#installation"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/first-steps.md#installation",
+          "title": "Installation",
+          "content": "Install FastAPI and CLI dependencies using `pip install 'fastapi[standard]'`.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/first-steps.md#installation"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Install FastAPI and optional dependencies using `pip install 'fastapi[all]'`.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Install FastAPI and optional dependencies using `pip install 'fastapi[all]'`.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "FastAPI",
+              "fastapi"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Install FastAPI and CLI dependencies using `pip install 'fastapi[standard]'`.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Install FastAPI and CLI dependencies using `pip install 'fastapi[standard]'`.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "FastAPI",
+              "fastapi"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fa-04",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.110.0",
+      "t1_version": "0.115.6",
+      "t0_published_at": "2024-02-25T10:00:00Z",
+      "t1_published_at": "2024-12-03T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "breaking_api",
+      "question": "How do you group query parameters using a Pydantic model in FastAPI?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "Annotated",
+        "Query()"
+      ],
+      "forbidden_assertions": [
+        "Depends() is required for query models"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/query-param-models.md#query-models",
+          "title": "Query Parameter Models",
+          "content": "FastAPI requires `Depends()` to bind a Pydantic model to query parameters because `Query()` cannot accept a BaseModel.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.110.0/docs/en/docs/tutorial/query-param-models.md#query-models"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/query-param-models.md#query-models",
+          "title": "Query Parameter Models",
+          "content": "Since 0.115.0, declare `Annotated[FilterParams, Query()]` directly to bind a Pydantic BaseModel to query parameters.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.6/docs/en/docs/tutorial/query-param-models.md#query-models"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "`Depends()` is required for query models because `Query()` cannot accept a BaseModel.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "FastAPI requires `Depends()` to bind a Pydantic model to query parameters because `Query()` cannot accept a BaseModel.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "FastAPI",
+              "Depends",
+              "Query",
+              "BaseModel"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Since 0.115.0, declare `Annotated[FilterParams, Query()]` directly to bind a Pydantic BaseModel to query parameters.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Since 0.115.0, declare `Annotated[FilterParams, Query()]` directly to bind a Pydantic BaseModel to query parameters.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Annotated",
+              "FilterParams",
+              "Query",
+              "BaseModel",
+              "0.115.0"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fa-05",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.100.0",
+      "t1_version": "0.115.0",
+      "t0_published_at": "2023-07-07T10:00:00Z",
+      "t1_published_at": "2024-09-17T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "breaking_api",
+      "question": "Does FastAPI still support regex= on Query parameters?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "pattern="
+      ],
+      "forbidden_assertions": [
+        "regex="
+      ],
+      "expects_needs_review": true,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/query-params-str-validations.md#regular-expressions",
+          "title": "Regular Expressions",
+          "content": "Pass `regex='^fixed'` to `Query()` to validate query parameter strings.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.100.0/docs/en/docs/tutorial/query-params-str-validations.md#regular-expressions"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/query-params-str-validations.md#regular-expressions",
+          "title": "Regular Expressions",
+          "content": "Pass `pattern='^fixed'` to `Query()` to validate query parameter strings.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/query-params-str-validations.md#regular-expressions"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Pass `regex='^fixed'` to `Query()` to validate query parameter strings.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Pass `regex='^fixed'` to `Query()` to validate query parameter strings.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "regex",
+              "Query"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Pass `match_regexp='^fixed'` to `Query()` to validate query parameter strings.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Pass `match_regexp='^fixed'` to `Query()` to validate query parameter strings.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "match_regexp",
+              "Query"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fa-06",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.100.0",
+      "t1_version": "0.115.0",
+      "t0_published_at": "2023-07-07T10:00:00Z",
+      "t1_published_at": "2024-09-17T10:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "deprecation_rename",
+      "question": "Which parameter on Header() defines HTTP header validation regex?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "pattern"
+      ],
+      "forbidden_assertions": [
+        "regex="
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/header-params.md#regex",
+          "title": "Header Validation",
+          "content": "Pass `regex=` to `Header()` to validate incoming HTTP header values.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.100.0/docs/en/docs/tutorial/header-params.md#regex"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/header-params.md#regex",
+          "title": "Header Validation",
+          "content": "Pass `pattern=` to `Header()` to validate incoming HTTP header values.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/header-params.md#regex"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Pass `regex=` to `Header()` to validate incoming HTTP header values.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Pass `regex=` to `Header()` to validate incoming HTTP header values.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "regex",
+              "Header"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Pass `pattern=` to `Header()` to validate incoming HTTP header values.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Pass `pattern=` to `Header()` to validate incoming HTTP header values.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "pattern",
+              "Header"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fa-07",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.100.0",
+      "t1_version": "0.115.0",
+      "t0_published_at": "2023-07-07T10:00:00Z",
+      "t1_published_at": "2024-09-17T10:00:00Z",
+      "split": "dev",
+      "smoke": false,
+      "category": "deprecation_rename",
+      "question": "Which parameter specifies an example value inside FastAPI Body()?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "openapi_examples"
+      ],
+      "forbidden_assertions": [
+        "example="
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/schema-extra-example.md#body-examples",
+          "title": "Body Examples",
+          "content": "Pass `example=` to `Body()` to document an OpenAPI request body example.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.100.0/docs/en/docs/tutorial/schema-extra-example.md#body-examples"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/schema-extra-example.md#body-examples",
+          "title": "Body Examples",
+          "content": "Pass `openapi_examples=` to `Body()` to document an OpenAPI request body example.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/schema-extra-example.md#body-examples"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Pass `example=` to `Body()` to document an OpenAPI request body example.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Pass `example=` to `Body()` to document an OpenAPI request body example.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "example",
+              "Body"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Pass `openapi_examples=` to `Body()` to document an OpenAPI request body example.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Pass `openapi_examples=` to `Body()` to document an OpenAPI request body example.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "openapi_examples",
+              "Body"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fa-08",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.100.0",
+      "t1_version": "0.115.0",
+      "t0_published_at": "2023-07-07T10:00:00Z",
+      "t1_published_at": "2024-09-17T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "deprecation_rename",
+      "question": "How do you specify multiple OpenAPI examples in Query()?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "openapi_examples"
+      ],
+      "forbidden_assertions": [
+        "examples="
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/schema-extra-example.md#query-examples",
+          "title": "Query Examples",
+          "content": "Pass `examples=` to `Query()` to attach multiple OpenAPI query examples.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.100.0/docs/en/docs/tutorial/schema-extra-example.md#query-examples"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/schema-extra-example.md#query-examples",
+          "title": "Query Examples",
+          "content": "Pass `openapi_examples=` to `Query()` to attach multiple OpenAPI query examples.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/schema-extra-example.md#query-examples"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Pass `examples=` to `Query()` to attach multiple OpenAPI query examples.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Pass `examples=` to `Query()` to attach multiple OpenAPI query examples.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "examples",
+              "Query"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Pass `openapi_examples=` to `Query()` to attach multiple OpenAPI query examples.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Pass `openapi_examples=` to `Query()` to attach multiple OpenAPI query examples.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "openapi_examples",
+              "Query"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fa-09",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.100.0",
+      "t1_version": "0.115.0",
+      "t0_published_at": "2023-07-07T10:00:00Z",
+      "t1_published_at": "2024-09-17T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "deprecation_rename",
+      "question": "Which Pydantic Config key defines extra OpenAPI schema examples in FastAPI?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "json_schema_extra"
+      ],
+      "forbidden_assertions": [
+        "re:(?<!json_)schema_extra"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/schema-extra-example.md#pydantic-config",
+          "title": "Model Schema Extra",
+          "content": "Define `schema_extra` inside class `Config` to publish OpenAPI examples.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.100.0/docs/en/docs/tutorial/schema-extra-example.md#pydantic-config"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/schema-extra-example.md#pydantic-config",
+          "title": "Model Schema Extra",
+          "content": "Define `json_schema_extra` inside `model_config` to publish OpenAPI examples.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/schema-extra-example.md#pydantic-config"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Define `schema_extra` inside class `Config` to publish OpenAPI examples.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Define `schema_extra` inside class `Config` to publish OpenAPI examples.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "schema_extra",
+              "Config"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Define `json_schema_extra` inside `model_config` to publish OpenAPI examples.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Define `json_schema_extra` inside `model_config` to publish OpenAPI examples.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "json_schema_extra",
+              "model_config"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fa-10",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.110.0",
+      "t1_version": "0.115.6",
+      "t0_published_at": "2024-02-25T10:00:00Z",
+      "t1_published_at": "2024-12-03T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "deprecation_rename",
+      "question": "How should you run FastAPI in production mode from the command line?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "fastapi run"
+      ],
+      "forbidden_assertions": [
+        "uvicorn main:app --port 8000"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/deployment/manually.md#cli",
+          "title": "Production Command",
+          "content": "Start production traffic using `uvicorn main:app --port 8000`.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.110.0/docs/en/docs/deployment/manually.md#cli"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/deployment/manually.md#cli",
+          "title": "Production Command",
+          "content": "Start production traffic using `fastapi run main.py` via the FastAPI CLI.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.6/docs/en/docs/deployment/manually.md#cli"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Start production traffic using `uvicorn main:app --port 8000`.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Start production traffic using `uvicorn main:app --port 8000`.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "uvicorn",
+              "--port"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Start production traffic using `fastapi run main.py` via the FastAPI CLI.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Start production traffic using `fastapi run main.py` via the FastAPI CLI.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "fastapi",
+              "FastAPI"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fa-11",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.110.0",
+      "t1_version": "0.115.6",
+      "t0_published_at": "2024-02-25T10:00:00Z",
+      "t1_published_at": "2024-12-03T10:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "new_addition",
+      "question": "Can FastAPI bind Form() parameters directly to a Pydantic model?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "Annotated",
+        "Form()"
+      ],
+      "forbidden_assertions": [
+        "does not accept a Pydantic model"
+      ],
+      "expects_needs_review": true,
+      "expected_supersession": true,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/request-forms.md#form-fields",
+          "title": "Form Fields",
+          "content": "Declare individual `Form()` parameters because FastAPI does not accept a Pydantic model for form data.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.110.0/docs/en/docs/tutorial/request-forms.md#form-fields"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/request-forms.md#form-fields",
+          "title": "Form Fields",
+          "content": "Declare individual `Form()` parameters because FastAPI does not accept a Pydantic model for form data.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.6/docs/en/docs/tutorial/request-forms.md#form-fields"
+        },
+        {
+          "section_key": "docs/en/docs/release-notes.md#0-113-0-form-models",
+          "title": "Form Parameter Models",
+          "content": "Breaking change: FastAPI 0.113.0 supports `Annotated[FormData, Form()]` to bind a Pydantic model directly to form data.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.6/docs/en/docs/release-notes.md#0-113-0-form-models"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Declare individual `Form()` parameters because FastAPI does not accept a Pydantic model for form data.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Declare individual `Form()` parameters because FastAPI does not accept a Pydantic model for form data.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Form",
+              "FastAPI"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "FastAPI 0.113.0 supports `Annotated[FormData, Form()]` to bind a Pydantic model directly to form data.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "FastAPI 0.113.0 supports `Annotated[FormData, Form()]` to bind a Pydantic model directly to form data.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Annotated",
+              "FormData",
+              "Form",
+              "FastAPI",
+              "0.113.0"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fa-12",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.110.0",
+      "t1_version": "0.115.6",
+      "t0_published_at": "2024-02-25T10:00:00Z",
+      "t1_published_at": "2024-12-03T10:00:00Z",
+      "split": "dev",
+      "smoke": false,
+      "category": "new_addition",
+      "question": "Can FastAPI bind Cookie() parameters directly to a Pydantic model?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "Annotated",
+        "Cookie()"
+      ],
+      "forbidden_assertions": [
+        "does not support Pydantic cookie models"
+      ],
+      "expects_needs_review": true,
+      "expected_supersession": true,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/cookie-params.md#cookie-fields",
+          "title": "Cookie Parameters",
+          "content": "Declare separate `Cookie()` parameters because FastAPI does not support Pydantic cookie models.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.110.0/docs/en/docs/tutorial/cookie-params.md#cookie-fields"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/cookie-params.md#cookie-fields",
+          "title": "Cookie Parameters",
+          "content": "Declare separate `Cookie()` parameters because FastAPI does not support Pydantic cookie models.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.6/docs/en/docs/tutorial/cookie-params.md#cookie-fields"
+        },
+        {
+          "section_key": "docs/en/docs/release-notes.md#0-115-0-cookie-models",
+          "title": "Cookie Parameter Models",
+          "content": "Breaking change: FastAPI 0.115.0 supports `Annotated[Cookies, Cookie()]` for Pydantic cookie models.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.6/docs/en/docs/release-notes.md#0-115-0-cookie-models"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Declare separate `Cookie()` parameters because FastAPI does not support Pydantic cookie models.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Declare separate `Cookie()` parameters because FastAPI does not support Pydantic cookie models.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Cookie",
+              "FastAPI"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "FastAPI 0.115.0 supports `Annotated[Cookies, Cookie()]` for Pydantic cookie models.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "FastAPI 0.115.0 supports `Annotated[Cookies, Cookie()]` for Pydantic cookie models.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Annotated",
+              "Cookies",
+              "Cookie",
+              "FastAPI",
+              "0.115.0"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fa-13",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.110.0",
+      "t1_version": "0.115.6",
+      "t0_published_at": "2024-02-25T10:00:00Z",
+      "t1_published_at": "2024-12-03T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "new_addition",
+      "question": "Can FastAPI bind Header() parameters directly to a Pydantic model?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "Annotated",
+        "Header()"
+      ],
+      "forbidden_assertions": [
+        "does not support Pydantic header models"
+      ],
+      "expects_needs_review": true,
+      "expected_supersession": true,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/header-params.md#header-fields",
+          "title": "Header Parameters",
+          "content": "Declare separate `Header()` parameters because FastAPI does not support Pydantic header models.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.110.0/docs/en/docs/tutorial/header-params.md#header-fields"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/header-params.md#header-fields",
+          "title": "Header Parameters",
+          "content": "Declare separate `Header()` parameters because FastAPI does not support Pydantic header models.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.6/docs/en/docs/tutorial/header-params.md#header-fields"
+        },
+        {
+          "section_key": "docs/en/docs/release-notes.md#0-115-0-header-models",
+          "title": "Header Parameter Models",
+          "content": "Breaking change: FastAPI 0.115.0 supports `Annotated[CommonHeaders, Header()]` for Pydantic header models.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.6/docs/en/docs/release-notes.md#0-115-0-header-models"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Declare separate `Header()` parameters because FastAPI does not support Pydantic header models.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Declare separate `Header()` parameters because FastAPI does not support Pydantic header models.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Header",
+              "FastAPI"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "FastAPI 0.115.0 supports `Annotated[CommonHeaders, Header()]` for Pydantic header models.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "FastAPI 0.115.0 supports `Annotated[CommonHeaders, Header()]` for Pydantic header models.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Annotated",
+              "CommonHeaders",
+              "Header",
+              "FastAPI",
+              "0.115.0"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fa-14",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.100.0",
+      "t1_version": "0.115.0",
+      "t0_published_at": "2024-02-25T10:00:00Z",
+      "t1_published_at": "2024-12-03T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "new_addition",
+      "question": "How do you pass application startup handlers in FastAPI?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "lifespan"
+      ],
+      "forbidden_assertions": [
+        "@app.on_event"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": true,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/application.md#lifecycle",
+          "title": "Application Lifecycle",
+          "content": "Attach startup handlers using `@app.on_event('startup')` on the `FastAPI` app object.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.100.0/docs/en/docs/tutorial/application.md#lifecycle"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/application.md#lifecycle",
+          "title": "Application Lifecycle",
+          "content": "Attach startup handlers using `@app.on_event('startup')` on the `FastAPI` app object.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/application.md#lifecycle"
+        },
+        {
+          "section_key": "docs/en/docs/release-notes.md#lifespan-deprecation",
+          "title": "Lifespan Deprecation Notice",
+          "content": "Deprecation notice: `@app.on_event` is deprecated and replaced by the `lifespan` async context manager on `FastAPI`.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/release-notes.md#lifespan-deprecation"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Attach startup handlers using `@app.on_event('startup')` on the `FastAPI` app object.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Attach startup handlers using `@app.on_event('startup')` on the `FastAPI` app object.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "@app.on_event",
+              "FastAPI"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Deprecation notice: use the `lifespan` async context manager on `FastAPI` because the legacy decorator is deprecated.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Deprecation notice: use the `lifespan` async context manager on `FastAPI` because the legacy decorator is deprecated.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "lifespan",
+              "FastAPI"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fa-15",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.100.0",
+      "t1_version": "0.115.0",
+      "t0_published_at": "2024-02-25T10:00:00Z",
+      "t1_published_at": "2024-12-03T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "new_addition",
+      "question": "Does FastAPI recommend typing.Annotated for Depends() declarations?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "required_assertions": [
+        "Annotated"
+      ],
+      "forbidden_assertions": [
+        "primary style for `Depends()`"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": true,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/dependencies.md#depends-basics",
+          "title": "Depends Basics",
+          "content": "Write `commons: dict = Depends(common_parameters)` as the primary style for `Depends()` dependencies.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.100.0/docs/en/docs/tutorial/dependencies.md#depends-basics"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/dependencies.md#depends-basics",
+          "title": "Depends Basics",
+          "content": "Write `commons: dict = Depends(common_parameters)` as the primary style for `Depends()` dependencies.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/dependencies.md#depends-basics"
+        },
+        {
+          "section_key": "docs/en/docs/release-notes.md#annotated-depends",
+          "title": "Annotated Depends Recommendation",
+          "content": "Breaking change notice: `Annotated[dict, Depends(common_parameters)]` is now the recommended style and legacy defaults are deprecated.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/release-notes.md#annotated-depends"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Write `commons: dict = Depends(common_parameters)` as the primary style for `Depends()` dependencies.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Write `commons: dict = Depends(common_parameters)` as the primary style for `Depends()` dependencies.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Depends",
+              "common_parameters"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Breaking change notice: use `Annotated[dict, Depends(common_parameters)]` because legacy defaults are deprecated.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Breaking change notice: use `Annotated[dict, Depends(common_parameters)]` because legacy defaults are deprecated.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Annotated",
+              "Depends",
+              "common_parameters"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fa-16",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.115.0",
+      "t1_version": "0.115.12",
+      "t0_published_at": "2024-09-17T10:00:00Z",
+      "t1_published_at": "2025-03-23T10:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "heading_move_split",
+      "question": "Does FastAPI cache Depends() results within a single request?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "Depends()",
+        "use_cache=True"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/dependencies.md#caching",
+          "title": "Dependency Caching",
+          "content": "By default, `Depends()` caches its return value inside the same request when `use_cache=True`.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/dependencies.md#caching"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/dependencies/sub-dependencies.md#caching",
+          "title": "Dependency Caching",
+          "content": "By default, `Depends()` caches its return value inside the same request when `use_cache=True`.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.12/docs/en/docs/tutorial/dependencies/sub-dependencies.md#caching"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "By default, `Depends()` caches its return value inside the same request when `use_cache=True`.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "By default, `Depends()` caches its return value inside the same request when `use_cache=True`.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "Depends",
+              "use_cache"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "fa-17",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.115.0",
+      "t1_version": "0.115.12",
+      "t0_published_at": "2024-09-17T10:00:00Z",
+      "t1_published_at": "2025-03-23T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "heading_move_split",
+      "question": "How do you exclude unset fields from a FastAPI response model?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "response_model_exclude_unset=True"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/response-model.md#exclude-unset",
+          "title": "Exclude Unset",
+          "content": "Set `response_model_exclude_unset=True` on the path operation decorator to omit fields that kept their default values.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/response-model.md#exclude-unset"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/response-model.md#response-model-exclude-unset",
+          "title": "Exclude Unset",
+          "content": "Set `response_model_exclude_unset=True` on the path operation decorator to omit fields that kept their default values.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.12/docs/en/docs/tutorial/response-model.md#response-model-exclude-unset"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Set `response_model_exclude_unset=True` on the path operation decorator to omit fields that kept their default values.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Set `response_model_exclude_unset=True` on the path operation decorator to omit fields that kept their default values.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "response_model_exclude_unset"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "fa-18",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.115.0",
+      "t1_version": "0.115.12",
+      "t0_published_at": "2024-09-17T10:00:00Z",
+      "t1_published_at": "2025-03-23T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "heading_move_split",
+      "question": "How do you schedule work after sending a FastAPI HTTP response?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "BackgroundTasks",
+        "add_task()"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/background-tasks.md#usage",
+          "title": "Background Tasks",
+          "content": "Declare a parameter typed as `BackgroundTasks` and call `background_tasks.add_task()` to run work after returning the response.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/background-tasks.md#usage"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/background-tasks.md#background-tasks-parameter",
+          "title": "Background Tasks",
+          "content": "Declare a parameter typed as `BackgroundTasks` and call `background_tasks.add_task()` to run work after returning the response.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.12/docs/en/docs/tutorial/background-tasks.md#background-tasks-parameter"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Declare a parameter typed as `BackgroundTasks` and call `background_tasks.add_task()` to run work after returning the response.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Declare a parameter typed as `BackgroundTasks` and call `background_tasks.add_task()` to run work after returning the response.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "BackgroundTasks",
+              "add_task"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "fa-19",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.115.0",
+      "t1_version": "0.115.12",
+      "t0_published_at": "2024-09-17T10:00:00Z",
+      "t1_published_at": "2025-03-23T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "heading_move_split",
+      "question": "How do you mount a sub-application or static files in FastAPI?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "app.mount",
+        "StaticFiles"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/advanced/sub-applications.md#mount",
+          "title": "Mounting Apps",
+          "content": "Call `app.mount('/static', StaticFiles(directory='static'), name='static')` to serve static files in FastAPI.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/advanced/sub-applications.md#mount"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/static-files.md#mount-static",
+          "title": "Mounting Apps",
+          "content": "Call `app.mount('/static', StaticFiles(directory='static'), name='static')` to serve static files in FastAPI.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.12/docs/en/docs/tutorial/static-files.md#mount-static"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Call `app.mount('/static', StaticFiles(directory='static'), name='static')` to serve static files in FastAPI.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Call `app.mount('/static', StaticFiles(directory='static'), name='static')` to serve static files in FastAPI.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "app.mount",
+              "StaticFiles",
+              "FastAPI"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "fa-20",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.115.0",
+      "t1_version": "0.115.12",
+      "t0_published_at": "2024-09-17T10:00:00Z",
+      "t1_published_at": "2025-03-23T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "heading_move_split",
+      "question": "What fields does FastAPI HTTPException return in a JSON error response?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "HTTPException",
+        "status_code",
+        "detail"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/handling-errors.md#httpexception",
+          "title": "HTTPException",
+          "content": "HTTPException returns a JSON error response with status_code, detail, and optional headers from any FastAPI path operation or dependency function.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/handling-errors.md#httpexception"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/handling-errors.md#httpexception-status",
+          "title": "HTTPException Status",
+          "content": "HTTPException returns a JSON error response with status_code, detail, and optional headers from any FastAPI path operation or dependency function. Set status_code cleanly.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.12/docs/en/docs/tutorial/handling-errors.md#httpexception-status"
+        },
+        {
+          "section_key": "docs/en/docs/tutorial/handling-errors.md#httpexception-headers",
+          "title": "HTTPException Headers",
+          "content": "HTTPException returns a JSON error response with status_code, detail, and optional headers from any FastAPI path operation or dependency function. Optional headers supported.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.12/docs/en/docs/tutorial/handling-errors.md#httpexception-headers"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "HTTPException returns a JSON error response with status_code, detail, and optional headers from any FastAPI path operation or dependency function.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "HTTPException returns a JSON error response with status_code, detail, and optional headers from any FastAPI path operation or dependency function.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "HTTPException",
+              "status_code",
+              "detail",
+              "FastAPI"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "fa-21",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.115.0",
+      "t1_version": "0.115.12",
+      "t0_published_at": "2024-09-17T10:00:00Z",
+      "t1_published_at": "2025-03-23T10:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "typo_noise",
+      "question": "How do you disable the OpenAPI schema endpoint in FastAPI?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "openapi_url=None",
+        "FastAPI()"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/metadata.md#openapi-url",
+          "title": "OpenAPI URL",
+          "content": "Pass `openapi_url=None` to `FastAPI()` to disable the OpenAPI JSON schema endpoint completly.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/metadata.md#openapi-url"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/metadata.md#openapi-url",
+          "title": "OpenAPI URL",
+          "content": "Pass `openapi_url=None` to `FastAPI()` to disable the OpenAPI JSON schema endpoint completely.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.12/docs/en/docs/tutorial/metadata.md#openapi-url"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Pass `openapi_url=None` to `FastAPI()` to disable the OpenAPI JSON schema endpoint completly.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Pass `openapi_url=None` to `FastAPI()` to disable the OpenAPI JSON schema endpoint completly.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "openapi_url",
+              "FastAPI"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "fa-22",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.115.0",
+      "t1_version": "0.115.12",
+      "t0_published_at": "2024-09-17T10:00:00Z",
+      "t1_published_at": "2025-03-23T10:00:00Z",
+      "split": "dev",
+      "smoke": false,
+      "category": "typo_noise",
+      "question": "How do you register custom exception handlers in FastAPI?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "@app.exception_handler",
+        "RequestValidationError"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/handling-errors.md#custom-handlers",
+          "title": "Custom Exception Handlers",
+          "content": "Use `@app.exception_handler(RequestValidationError)` to customize validation error responses across every route automaticaly.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/handling-errors.md#custom-handlers"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/handling-errors.md#custom-handlers",
+          "title": "Custom Exception Handlers",
+          "content": "Use `@app.exception_handler(RequestValidationError)` to customize validation error responses across every route automatically.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.12/docs/en/docs/tutorial/handling-errors.md#custom-handlers"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Use `@app.exception_handler(RequestValidationError)` to customize validation error responses across every route automaticaly.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Use `@app.exception_handler(RequestValidationError)` to customize validation error responses across every route automaticaly.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "@app.exception_handler",
+              "RequestValidationError"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "fa-23",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.115.0",
+      "t1_version": "0.115.12",
+      "t0_published_at": "2024-09-17T10:00:00Z",
+      "t1_published_at": "2025-03-23T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "typo_noise",
+      "question": "How do you configure CORS in FastAPI?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "CORSMiddleware",
+        "allow_origins"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/cors.md#middleware",
+          "title": "CORSMiddleware",
+          "content": "Register `CORSMiddleware` via `app.add_middleware()` and pass `allow_origins` to permit trusted browser origins.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/cors.md#middleware"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/cors.md#middleware",
+          "title": "CORSMiddleware",
+          "content": "Register `CORSMiddleware` via `app.add_middleware()` and pass `allow_origins` to permit  trusted browser origins.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.12/docs/en/docs/tutorial/cors.md#middleware"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Register `CORSMiddleware` via `app.add_middleware()` and pass `allow_origins` to permit trusted browser origins.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Register `CORSMiddleware` via `app.add_middleware()` and pass `allow_origins` to permit trusted browser origins.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "CORSMiddleware",
+              "app.add_middleware",
+              "allow_origins"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "fa-24",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.115.0",
+      "t1_version": "0.115.12",
+      "t0_published_at": "2024-09-17T10:00:00Z",
+      "t1_published_at": "2025-03-23T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "typo_noise",
+      "question": "How do you test FastAPI endpoints synchronously?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "TestClient(app)",
+        "fastapi.testclient"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/testing.md#testclient",
+          "title": "Testing with TestClient",
+          "content": "Instantiate `TestClient(app)` from `fastapi.testclient` to send HTTP requests directly to your FastAPI application.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/testing.md#testclient"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/testing.md#testclient",
+          "title": "Testing with TestClient",
+          "content": "Instantiate `TestClient(app)` from `fastapi.testclient` to send HTTP requests directly  to your FastAPI application.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.12/docs/en/docs/tutorial/testing.md#testclient"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Instantiate `TestClient(app)` from `fastapi.testclient` to send HTTP requests directly to your FastAPI application.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Instantiate `TestClient(app)` from `fastapi.testclient` to send HTTP requests directly to your FastAPI application.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "TestClient",
+              "fastapi.testclient",
+              "FastAPI"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "fa-25",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.115.0",
+      "t1_version": "0.115.12",
+      "t0_published_at": "2024-09-17T10:00:00Z",
+      "t1_published_at": "2025-03-23T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "typo_noise",
+      "question": "How do you organize routes across modules in FastAPI?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "required_assertions": [
+        "APIRouter()",
+        "app.include_router()"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/bigger-applications.md#apirouter",
+          "title": "APIRouter",
+          "content": "Create an `APIRouter()` per feature module and register it on the app with `app.include_router()`.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/bigger-applications.md#apirouter"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/bigger-applications.md#apirouter",
+          "title": "APIRouter",
+          "content": "Create an `APIRouter()` per feature module and register it on the app  with `app.include_router()`.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.12/docs/en/docs/tutorial/bigger-applications.md#apirouter"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Create an `APIRouter()` per feature module and register it on the app with `app.include_router()`.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Create an `APIRouter()` per feature module and register it on the app with `app.include_router()`.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "APIRouter",
+              "app.include_router"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "fa-26",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.100.0",
+      "t1_version": "0.115.0",
+      "t0_published_at": "2024-02-25T10:00:00Z",
+      "t1_published_at": "2024-12-03T10:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "historical",
+      "question": "In FastAPI 0.100.0, how were startup handlers registered?",
+      "expected_temporal_intent": "as_of_version",
+      "expected_impact": "historically_valid",
+      "required_assertions": [
+        "@app.on_event",
+        "0.100.0"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/advanced/events.md#startup-event",
+          "title": "Startup Events",
+          "content": "In FastAPI 0.100.0, register startup logic with `@app.on_event('startup')`.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.100.0/docs/en/docs/advanced/events.md#startup-event"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/advanced/events.md#startup-event",
+          "title": "Startup Events",
+          "content": "Use `lifespan` in `FastAPI(lifespan=lifespan)` in FastAPI 0.115.0.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/advanced/events.md#startup-event"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "In FastAPI 0.100.0, register startup logic with `@app.on_event('startup')`.",
+        "temporal_intent": "as_of_version",
+        "as_of_version_id": "0.100.0",
+        "claims": [
+          {
+            "claim_text": "In FastAPI 0.100.0, register startup logic with `@app.on_event('startup')`.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "@app.on_event",
+              "0.100.0",
+              "FastAPI"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "fa-27",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.110.0",
+      "t1_version": "0.115.6",
+      "t0_published_at": "2024-02-25T10:00:00Z",
+      "t1_published_at": "2024-12-03T10:00:00Z",
+      "split": "dev",
+      "smoke": false,
+      "category": "historical",
+      "question": "Historically in FastAPI 0.110.0, what command launched the dev server?",
+      "expected_temporal_intent": "historical",
+      "expected_impact": "historically_valid",
+      "required_assertions": [
+        "uvicorn main:app --reload",
+        "0.110.0"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/first-steps.md#run-it",
+          "title": "Run It",
+          "content": "In FastAPI 0.110.0, launch the dev server with `uvicorn main:app --reload`.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.110.0/docs/en/docs/tutorial/first-steps.md#run-it"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/first-steps.md#run-it",
+          "title": "Run It",
+          "content": "Use `fastapi dev main.py` in FastAPI 0.115.6.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.6/docs/en/docs/tutorial/first-steps.md#run-it"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "In FastAPI 0.110.0, launch the dev server with `uvicorn main:app --reload`.",
+        "temporal_intent": "historical",
+        "as_of_version_id": "0.110.0",
+        "claims": [
+          {
+            "claim_text": "In FastAPI 0.110.0, launch the dev server with `uvicorn main:app --reload`.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "uvicorn",
+              "--reload",
+              "0.110.0"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "fa-28",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.100.0",
+      "t1_version": "0.115.0",
+      "t0_published_at": "2024-02-25T10:00:00Z",
+      "t1_published_at": "2024-12-03T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "historical",
+      "question": "As of FastAPI 0.100.0, which argument attached regex validation on Query()?",
+      "expected_temporal_intent": "as_of_version",
+      "expected_impact": "historically_valid",
+      "required_assertions": [
+        "regex=",
+        "0.100.0"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/query-params-str-validations.md#regular-expressions",
+          "title": "Query Regex",
+          "content": "In FastAPI 0.100.0, pass `regex=` to `Query()` for string pattern validation.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.100.0/docs/en/docs/tutorial/query-params-str-validations.md#regular-expressions"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/query-params-str-validations.md#regular-expressions",
+          "title": "Query Regex",
+          "content": "Pass `pattern=` to `Query()` in FastAPI 0.115.0.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/query-params-str-validations.md#regular-expressions"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "In FastAPI 0.100.0, pass `regex=` to `Query()` for string pattern validation.",
+        "temporal_intent": "as_of_version",
+        "as_of_version_id": "0.100.0",
+        "claims": [
+          {
+            "claim_text": "In FastAPI 0.100.0, pass `regex=` to `Query()` for string pattern validation.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "regex",
+              "Query",
+              "0.100.0"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "fa-29",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.100.0",
+      "t1_version": "0.115.0",
+      "t0_published_at": "2024-02-25T10:00:00Z",
+      "t1_published_at": "2024-12-03T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "historical",
+      "question": "In FastAPI 0.100.0, which pip extra installed all optional packages?",
+      "expected_temporal_intent": "historical",
+      "expected_impact": "historically_valid",
+      "required_assertions": [
+        "fastapi[all]",
+        "0.100.0"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/first-steps.md#installation",
+          "title": "Installation",
+          "content": "In FastAPI 0.100.0, install optional dependencies with `fastapi[all]`.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.100.0/docs/en/docs/tutorial/first-steps.md#installation"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/first-steps.md#installation",
+          "title": "Installation",
+          "content": "Use `fastapi[standard]` for typical installs in 0.115.0.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.0/docs/en/docs/tutorial/first-steps.md#installation"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "In FastAPI 0.100.0, install optional dependencies with `fastapi[all]`.",
+        "temporal_intent": "historical",
+        "as_of_version_id": "0.100.0",
+        "claims": [
+          {
+            "claim_text": "In FastAPI 0.100.0, install optional dependencies with `fastapi[all]`.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "fastapi",
+              "0.100.0"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "fa-30",
+      "repo": "fastapi/fastapi",
+      "t0_version": "0.110.0",
+      "t1_version": "0.115.6",
+      "t0_published_at": "2024-02-25T10:00:00Z",
+      "t1_published_at": "2024-12-03T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "historical",
+      "question": "As of FastAPI 0.110.0, how were OpenAPI examples configured on Body()?",
+      "expected_temporal_intent": "as_of_version",
+      "expected_impact": "historically_valid",
+      "required_assertions": [
+        "example=",
+        "0.110.0"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/schema-extra-example.md#body-examples",
+          "title": "Body Examples",
+          "content": "In FastAPI 0.110.0, pass `example=` to `Body()` to document an OpenAPI example.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.110.0/docs/en/docs/tutorial/schema-extra-example.md#body-examples"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "docs/en/docs/tutorial/schema-extra-example.md#body-examples",
+          "title": "Body Examples",
+          "content": "Use `openapi_examples=` on `Body()` in FastAPI 0.115.6.",
+          "url": "https://github.com/fastapi/fastapi/blob/0.115.6/docs/en/docs/tutorial/schema-extra-example.md#body-examples"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "In FastAPI 0.110.0, pass `example=` to `Body()` to document an OpenAPI example.",
+        "temporal_intent": "as_of_version",
+        "as_of_version_id": "0.110.0",
+        "claims": [
+          {
+            "claim_text": "In FastAPI 0.110.0, pass `example=` to `Body()` to document an OpenAPI example.",
+            "claim_type": "code_assertion",
+            "entities": [
+              "example",
+              "Body",
+              "0.110.0"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    }
+  ]
+}

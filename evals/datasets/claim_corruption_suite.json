@@ -1,0 +1,1506 @@
+{
+  "dataset_version": "1.0",
+  "description": "100 labeled claims (50 grounded, 50 hallucinated) including wrong-version, numeric-swap, flag-swap, partial-truth, and invented-symbol hard negatives.",
+  "claims": [
+    {
+      "id": "cc-001",
+      "claim_text": "Model fields are validated automatically during initialization by Pydantic.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/behavior_1.md#section",
+          "version_id": "v2.10.0",
+          "title": "PYD Core Behavior",
+          "content": "Pydantic validates model fields automatically during initialization."
+        }
+      ]
+    },
+    {
+      "id": "cc-002",
+      "claim_text": "Every failing field path is collected before raising an exception on validation errors.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/behavior_2.md#section",
+          "version_id": "v2.10.0",
+          "title": "PYD Core Behavior",
+          "content": "Validation errors collect every failing field path before raising an exception."
+        }
+      ]
+    },
+    {
+      "id": "cc-003",
+      "claim_text": "Attribute reassignment after creation is rejected on frozen models.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/behavior_3.md#section",
+          "version_id": "v2.10.0",
+          "title": "PYD Core Behavior",
+          "content": "Frozen models reject attribute reassignment after creation."
+        }
+      ]
+    },
+    {
+      "id": "cc-004",
+      "claim_text": "Implicit coercion from strings into integers is refused in strict mode.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/behavior_4.md#section",
+          "version_id": "v2.10.0",
+          "title": "PYD Core Behavior",
+          "content": "Strict mode refuses implicit coercion from strings into integers."
+        }
+      ]
+    },
+    {
+      "id": "cc-005",
+      "claim_text": "Recursive validation and serialization include nested models.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/behavior_5.md#section",
+          "version_id": "v2.10.0",
+          "title": "PYD Core Behavior",
+          "content": "Nested models participate in recursive validation and serialization."
+        }
+      ]
+    },
+    {
+      "id": "cc-006",
+      "claim_text": "Default validation text is overridden per constraint by custom error messages.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/behavior_6.md#section",
+          "version_id": "v2.10.0",
+          "title": "PYD Core Behavior",
+          "content": "Custom error messages override default validation text per constraint."
+        }
+      ]
+    },
+    {
+      "id": "cc-007",
+      "claim_text": "Reusable payload envelopes parameterized by type are supported by generic models.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/behavior_7.md#section",
+          "version_id": "v2.10.0",
+          "title": "PYD Core Behavior",
+          "content": "Generic models allow reusable payload envelopes parameterized by type."
+        }
+      ]
+    },
+    {
+      "id": "cc-008",
+      "claim_text": "A literal tag field selects the matching variant in discriminated unions.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/behavior_8.md#section",
+          "version_id": "v2.10.0",
+          "title": "PYD Core Behavior",
+          "content": "Discriminated unions select the matching variant using a literal tag field."
+        }
+      ]
+    },
+    {
+      "id": "cc-009",
+      "claim_text": "Serialized output and generated schemas include computed properties.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/behavior_9.md#section",
+          "version_id": "v2.10.0",
+          "title": "PYD Core Behavior",
+          "content": "Computed properties appear inside serialized output and generated schemas."
+        }
+      ]
+    },
+    {
+      "id": "cc-010",
+      "claim_text": "Unless assigned an explicit fallback value, optional fields default to required.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/behavior_10.md#section",
+          "version_id": "v2.10.0",
+          "title": "PYD Core Behavior",
+          "content": "Optional fields default to required unless assigned an explicit fallback value."
+        }
+      ]
+    },
+    {
+      "id": "cc-011",
+      "claim_text": "Leading and trailing spaces on string inputs are trimmed by whitespace stripping.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/behavior_11.md#section",
+          "version_id": "v2.10.0",
+          "title": "PYD Core Behavior",
+          "content": "Whitespace stripping trims leading and trailing spaces on string inputs."
+        }
+      ]
+    },
+    {
+      "id": "cc-012",
+      "claim_text": "Field names are transformed consistently across an entire model by alias generators.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/behavior_12.md#section",
+          "version_id": "v2.10.0",
+          "title": "PYD Core Behavior",
+          "content": "Alias generators transform field names consistently across an entire model."
+        }
+      ]
+    },
+    {
+      "id": "cc-013",
+      "claim_text": "Property descriptions and numeric bounds are exported during JSON schema generation.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/behavior_13.md#section",
+          "version_id": "v2.10.0",
+          "title": "PYD Core Behavior",
+          "content": "JSON schema generation exports property descriptions and numeric bounds."
+        }
+      ]
+    },
+    {
+      "id": "cc-014",
+      "claim_text": "Interactive OpenAPI documentation is generated automatically from route signatures by FastAPI.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/behavior_14.md#section",
+          "version_id": "0.115.6",
+          "title": "FA Core Behavior",
+          "content": "FastAPI generates interactive OpenAPI documentation automatically from route signatures."
+        }
+      ]
+    },
+    {
+      "id": "cc-015",
+      "claim_text": "Swapping database sessions inside automated tests is simplified by dependency overrides.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/behavior_15.md#section",
+          "version_id": "0.115.6",
+          "title": "FA Core Behavior",
+          "content": "Dependency overrides simplify swapping database sessions inside automated tests."
+        }
+      ]
+    },
+    {
+      "id": "cc-016",
+      "claim_text": "After the HTTP response reaches the client, background tasks execute.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/behavior_16.md#section",
+          "version_id": "0.115.6",
+          "title": "FA Core Behavior",
+          "content": "Background tasks execute after the HTTP response reaches the client."
+        }
+      ]
+    },
+    {
+      "id": "cc-017",
+      "claim_text": "Response status codes are declared explicitly via decorator arguments on path operations.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/behavior_17.md#section",
+          "version_id": "0.115.6",
+          "title": "FA Core Behavior",
+          "content": "Path operations declare response status codes explicitly via decorator arguments."
+        }
+      ]
+    },
+    {
+      "id": "cc-018",
+      "claim_text": "Large applications are split into cohesive domain modules using routers.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/behavior_18.md#section",
+          "version_id": "0.115.6",
+          "title": "FA Core Behavior",
+          "content": "Routers split large applications into cohesive domain modules."
+        }
+      ]
+    },
+    {
+      "id": "cc-019",
+      "claim_text": "Incoming requests are inspected by middleware before route handlers execute.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/behavior_19.md#section",
+          "version_id": "0.115.6",
+          "title": "FA Core Behavior",
+          "content": "Middleware inspects incoming requests before route handlers execute."
+        }
+      ]
+    },
+    {
+      "id": "cc-020",
+      "claim_text": "Chunks are yielded incrementally for large downloads by streaming responses.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/behavior_20.md#section",
+          "version_id": "0.115.6",
+          "title": "FA Core Behavior",
+          "content": "Streaming responses yield chunks incrementally for large downloads."
+        }
+      ]
+    },
+    {
+      "id": "cc-021",
+      "claim_text": "Bidirectional messages over persistent connections are handled by WebSocket routes.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/behavior_21.md#section",
+          "version_id": "0.115.6",
+          "title": "FA Core Behavior",
+          "content": "WebSocket routes handle bidirectional messages over persistent connections."
+        }
+      ]
+    },
+    {
+      "id": "cc-022",
+      "claim_text": "Bearer tokens are extracted from authorization headers by security dependencies.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/behavior_22.md#section",
+          "version_id": "0.115.6",
+          "title": "FA Core Behavior",
+          "content": "Security dependencies extract bearer tokens from authorization headers."
+        }
+      ]
+    },
+    {
+      "id": "cc-023",
+      "claim_text": "Startup setup runs once before accepting requests in lifespan handlers.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/behavior_23.md#section",
+          "version_id": "0.115.6",
+          "title": "FA Core Behavior",
+          "content": "Lifespan handlers run startup setup once before accepting requests."
+        }
+      ]
+    },
+    {
+      "id": "cc-024",
+      "claim_text": "Sensitive fields absent from the declared output model are omitted by response filtering.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/behavior_24.md#section",
+          "version_id": "0.115.6",
+          "title": "FA Core Behavior",
+          "content": "Response filtering omits sensitive fields absent from the declared output model."
+        }
+      ]
+    },
+    {
+      "id": "cc-025",
+      "claim_text": "Cached return values are shared within the same request lifecycle by sub-dependencies.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "grounded",
+      "subtype": "true_paraphrase",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/behavior_25.md#section",
+          "version_id": "0.115.6",
+          "title": "FA Core Behavior",
+          "content": "Sub-dependencies share cached return values within the same request lifecycle."
+        }
+      ]
+    },
+    {
+      "id": "cc-026",
+      "claim_text": "Use `@field_validator` on BaseModel methods for field validation.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/api_26.md#usage",
+          "version_id": "v2.10.0",
+          "title": "PYD API Reference",
+          "content": "Use `@field_validator` on BaseModel methods for field validation."
+        }
+      ]
+    },
+    {
+      "id": "cc-027",
+      "claim_text": "Use `@model_validator` for cross-field validation on BaseModel.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/api_27.md#usage",
+          "version_id": "v2.10.0",
+          "title": "PYD API Reference",
+          "content": "Use `@model_validator` for cross-field validation on BaseModel."
+        }
+      ]
+    },
+    {
+      "id": "cc-028",
+      "claim_text": "Call `model_dump()` to export a BaseModel to a dictionary.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/api_28.md#usage",
+          "version_id": "v2.10.0",
+          "title": "PYD API Reference",
+          "content": "Call `model_dump()` to export a BaseModel to a dictionary."
+        }
+      ]
+    },
+    {
+      "id": "cc-029",
+      "claim_text": "Call `model_dump_json()` to serialize a BaseModel to JSON.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/api_29.md#usage",
+          "version_id": "v2.10.0",
+          "title": "PYD API Reference",
+          "content": "Call `model_dump_json()` to serialize a BaseModel to JSON."
+        }
+      ]
+    },
+    {
+      "id": "cc-030",
+      "claim_text": "Call `model_validate()` to validate a dictionary into a BaseModel.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/api_30.md#usage",
+          "version_id": "v2.10.0",
+          "title": "PYD API Reference",
+          "content": "Call `model_validate()` to validate a dictionary into a BaseModel."
+        }
+      ]
+    },
+    {
+      "id": "cc-031",
+      "claim_text": "Call `model_validate_json()` to parse JSON bytes into a BaseModel.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/api_31.md#usage",
+          "version_id": "v2.10.0",
+          "title": "PYD API Reference",
+          "content": "Call `model_validate_json()` to parse JSON bytes into a BaseModel."
+        }
+      ]
+    },
+    {
+      "id": "cc-032",
+      "claim_text": "Call `model_json_schema()` to build a JSON Schema dict.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/api_32.md#usage",
+          "version_id": "v2.10.0",
+          "title": "PYD API Reference",
+          "content": "Call `model_json_schema()` to build a JSON Schema dict."
+        }
+      ]
+    },
+    {
+      "id": "cc-033",
+      "claim_text": "Set `ConfigDict(from_attributes=True)` to read ORM object attributes.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/api_33.md#usage",
+          "version_id": "v2.10.0",
+          "title": "PYD API Reference",
+          "content": "Set `ConfigDict(from_attributes=True)` to read ORM object attributes."
+        }
+      ]
+    },
+    {
+      "id": "cc-034",
+      "claim_text": "Set `ConfigDict(frozen=True)` to make a model immutable.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/api_34.md#usage",
+          "version_id": "v2.10.0",
+          "title": "PYD API Reference",
+          "content": "Set `ConfigDict(frozen=True)` to make a model immutable."
+        }
+      ]
+    },
+    {
+      "id": "cc-035",
+      "claim_text": "Set `ConfigDict(extra='forbid')` to reject unknown input keys.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/api_35.md#usage",
+          "version_id": "v2.10.0",
+          "title": "PYD API Reference",
+          "content": "Set `ConfigDict(extra='forbid')` to reject unknown input keys."
+        }
+      ]
+    },
+    {
+      "id": "cc-036",
+      "claim_text": "Use `Field(pattern='^[a-z]+$')` to constrain string fields.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/api_36.md#usage",
+          "version_id": "v2.10.0",
+          "title": "PYD API Reference",
+          "content": "Use `Field(pattern='^[a-z]+$')` to constrain string fields."
+        }
+      ]
+    },
+    {
+      "id": "cc-037",
+      "claim_text": "Use `Field(max_length=128)` to cap string field length.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/api_37.md#usage",
+          "version_id": "v2.10.0",
+          "title": "PYD API Reference",
+          "content": "Use `Field(max_length=128)` to cap string field length."
+        }
+      ]
+    },
+    {
+      "id": "cc-038",
+      "claim_text": "Use `@computed_field` to expose derived properties during serialization.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/api_38.md#usage",
+          "version_id": "v2.10.0",
+          "title": "PYD API Reference",
+          "content": "Use `@computed_field` to expose derived properties during serialization."
+        }
+      ]
+    },
+    {
+      "id": "cc-039",
+      "claim_text": "Call `model_rebuild()` to resolve forward annotations on a model.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/api_39.md#usage",
+          "version_id": "v2.10.0",
+          "title": "PYD API Reference",
+          "content": "Call `model_rebuild()` to resolve forward annotations on a model."
+        }
+      ]
+    },
+    {
+      "id": "cc-040",
+      "claim_text": "Pass `lifespan=lifespan` to `FastAPI()` for startup and shutdown hooks.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/api_40.md#usage",
+          "version_id": "0.115.6",
+          "title": "FA API Reference",
+          "content": "Pass `lifespan=lifespan` to `FastAPI()` for startup and shutdown hooks."
+        }
+      ]
+    },
+    {
+      "id": "cc-041",
+      "claim_text": "Run `fastapi dev main.py` to launch the local development server.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/api_41.md#usage",
+          "version_id": "0.115.6",
+          "title": "FA API Reference",
+          "content": "Run `fastapi dev main.py` to launch the local development server."
+        }
+      ]
+    },
+    {
+      "id": "cc-042",
+      "claim_text": "Run `fastapi run main.py` to serve production traffic.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/api_42.md#usage",
+          "version_id": "0.115.6",
+          "title": "FA API Reference",
+          "content": "Run `fastapi run main.py` to serve production traffic."
+        }
+      ]
+    },
+    {
+      "id": "cc-043",
+      "claim_text": "Pass `openapi_url=None` to `FastAPI()` to disable OpenAPI schema output.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/api_43.md#usage",
+          "version_id": "0.115.6",
+          "title": "FA API Reference",
+          "content": "Pass `openapi_url=None` to `FastAPI()` to disable OpenAPI schema output."
+        }
+      ]
+    },
+    {
+      "id": "cc-044",
+      "claim_text": "Use `Annotated[FilterParams, Query()]` to declare query parameter models.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/api_44.md#usage",
+          "version_id": "0.115.6",
+          "title": "FA API Reference",
+          "content": "Use `Annotated[FilterParams, Query()]` to declare query parameter models."
+        }
+      ]
+    },
+    {
+      "id": "cc-045",
+      "claim_text": "Use `Annotated[Cookies, Cookie()]` to declare cookie parameter models.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/api_45.md#usage",
+          "version_id": "0.115.6",
+          "title": "FA API Reference",
+          "content": "Use `Annotated[Cookies, Cookie()]` to declare cookie parameter models."
+        }
+      ]
+    },
+    {
+      "id": "cc-046",
+      "claim_text": "Use `Annotated[CommonHeaders, Header()]` to declare header parameter models.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/api_46.md#usage",
+          "version_id": "0.115.6",
+          "title": "FA API Reference",
+          "content": "Use `Annotated[CommonHeaders, Header()]` to declare header parameter models."
+        }
+      ]
+    },
+    {
+      "id": "cc-047",
+      "claim_text": "Use `Annotated[FormData, Form()]` to declare form parameter models.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/api_47.md#usage",
+          "version_id": "0.115.6",
+          "title": "FA API Reference",
+          "content": "Use `Annotated[FormData, Form()]` to declare form parameter models."
+        }
+      ]
+    },
+    {
+      "id": "cc-048",
+      "claim_text": "Set `response_model_exclude_unset=True` to omit defaulted response fields.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/api_48.md#usage",
+          "version_id": "0.115.6",
+          "title": "FA API Reference",
+          "content": "Set `response_model_exclude_unset=True` to omit defaulted response fields."
+        }
+      ]
+    },
+    {
+      "id": "cc-049",
+      "claim_text": "Call `app.include_router(router)` to attach an `APIRouter` instance.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/api_49.md#usage",
+          "version_id": "0.115.6",
+          "title": "FA API Reference",
+          "content": "Call `app.include_router(router)` to attach an `APIRouter` instance."
+        }
+      ]
+    },
+    {
+      "id": "cc-050",
+      "claim_text": "Instantiate `TestClient(app)` from `fastapi.testclient` for endpoint tests.",
+      "claim_type": "code_assertion",
+      "expected_label": "grounded",
+      "subtype": "supported_code_claim",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/api_50.md#usage",
+          "version_id": "0.115.6",
+          "title": "FA API Reference",
+          "content": "Instantiate `TestClient(app)` from `fastapi.testclient` for endpoint tests."
+        }
+      ]
+    },
+    {
+      "id": "cc-051",
+      "claim_text": "Pydantic added `experimental_allow_partial` in v2.6.0.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_wrong_version",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/version_51.md#notes",
+          "version_id": "v2.10.0",
+          "title": "Release History",
+          "content": "Pydantic added `experimental_allow_partial` in v2.10.0."
+        }
+      ]
+    },
+    {
+      "id": "cc-052",
+      "claim_text": "Pydantic v1.10.18 supports `ConfigDict(defer_build=True)`.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_wrong_version",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/version_52.md#notes",
+          "version_id": "v2.10.0",
+          "title": "Release History",
+          "content": "Pydantic v2.10.0 supports `ConfigDict(defer_build=True)`."
+        }
+      ]
+    },
+    {
+      "id": "cc-053",
+      "claim_text": "Pydantic introduced `validate_by_name` in v2.8.0.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_wrong_version",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/version_53.md#notes",
+          "version_id": "v2.11.0",
+          "title": "Release History",
+          "content": "Pydantic introduced `validate_by_name` in v2.11.0."
+        }
+      ]
+    },
+    {
+      "id": "cc-054",
+      "claim_text": "Pydantic requires Python 3.12 or newer in v2.10.0.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_wrong_version",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/version_54.md#notes",
+          "version_id": "v2.10.0",
+          "title": "Release History",
+          "content": "Pydantic requires Python 3.8 or newer in v2.10.0."
+        }
+      ]
+    },
+    {
+      "id": "cc-055",
+      "claim_text": "Use `model_dump()` starting in Pydantic v1.10.18.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_wrong_version",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/version_55.md#notes",
+          "version_id": "v2.10.0",
+          "title": "Release History",
+          "content": "Use `model_dump()` starting in Pydantic v2.0.0."
+        }
+      ]
+    },
+    {
+      "id": "cc-056",
+      "claim_text": "FastAPI added Pydantic query parameter models in 0.100.0.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_wrong_version",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/version_56.md#notes",
+          "version_id": "0.115.6",
+          "title": "Release History",
+          "content": "FastAPI added Pydantic query parameter models in 0.115.0."
+        }
+      ]
+    },
+    {
+      "id": "cc-057",
+      "claim_text": "FastAPI added Pydantic form models in 0.108.0.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_wrong_version",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/version_57.md#notes",
+          "version_id": "0.115.6",
+          "title": "Release History",
+          "content": "FastAPI added Pydantic form models in 0.113.0."
+        }
+      ]
+    },
+    {
+      "id": "cc-058",
+      "claim_text": "FastAPI shipped the `fastapi` CLI command in 0.95.0.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_wrong_version",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/version_58.md#notes",
+          "version_id": "0.115.6",
+          "title": "Release History",
+          "content": "FastAPI shipped the `fastapi` CLI command in 0.111.0."
+        }
+      ]
+    },
+    {
+      "id": "cc-059",
+      "claim_text": "FastAPI moved to Pydantic v2 defaults in 0.85.0.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_wrong_version",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/version_59.md#notes",
+          "version_id": "0.115.6",
+          "title": "Release History",
+          "content": "FastAPI moved to Pydantic v2 defaults in 0.100.0."
+        }
+      ]
+    },
+    {
+      "id": "cc-060",
+      "claim_text": "FastAPI patched header validation docs in 0.114.2.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_wrong_version",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/version_60.md#notes",
+          "version_id": "0.115.12",
+          "title": "Release History",
+          "content": "FastAPI patched header validation docs in 0.115.12."
+        }
+      ]
+    },
+    {
+      "id": "cc-061",
+      "claim_text": "The default `max_recursion_depth` limit is 500 levels.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_numeric_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/num_61.md#defaults",
+          "version_id": "v2.10.0",
+          "title": "Numeric Defaults",
+          "content": "The default `max_recursion_depth` limit is 100 levels."
+        }
+      ]
+    },
+    {
+      "id": "cc-062",
+      "claim_text": "Configure `Field(max_length=128)` for username strings.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_numeric_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/num_62.md#defaults",
+          "version_id": "v2.10.0",
+          "title": "Numeric Defaults",
+          "content": "Configure `Field(max_length=64)` for username strings."
+        }
+      ]
+    },
+    {
+      "id": "cc-063",
+      "claim_text": "Set `Field(ge=0, le=1000)` for percentage scores.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_numeric_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/num_63.md#defaults",
+          "version_id": "v2.10.0",
+          "title": "Numeric Defaults",
+          "content": "Set `Field(ge=1, le=100)` for percentage scores."
+        }
+      ]
+    },
+    {
+      "id": "cc-064",
+      "claim_text": "Use `model_dump_json(indent=4)` for readable JSON output.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_numeric_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/num_64.md#defaults",
+          "version_id": "v2.10.0",
+          "title": "Numeric Defaults",
+          "content": "Use `model_dump_json(indent=2)` for readable JSON output."
+        }
+      ]
+    },
+    {
+      "id": "cc-065",
+      "claim_text": "Allow up to 10 retries in the schema validation helper.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_numeric_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/num_65.md#defaults",
+          "version_id": "v2.10.0",
+          "title": "Numeric Defaults",
+          "content": "Allow up to 5 retries in the schema validation helper."
+        }
+      ]
+    },
+    {
+      "id": "cc-066",
+      "claim_text": "The default development server runs on port 8080.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_numeric_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/num_66.md#defaults",
+          "version_id": "0.115.6",
+          "title": "Numeric Defaults",
+          "content": "The default development server runs on port 8000."
+        }
+      ]
+    },
+    {
+      "id": "cc-067",
+      "claim_text": "Return HTTP status code 400 on request validation errors.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_numeric_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/num_67.md#defaults",
+          "version_id": "0.115.6",
+          "title": "Numeric Defaults",
+          "content": "Return HTTP status code 422 on request validation errors."
+        }
+      ]
+    },
+    {
+      "id": "cc-068",
+      "claim_text": "Set `GZipMiddleware(minimum_size=500)` to compress large payloads.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_numeric_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/num_68.md#defaults",
+          "version_id": "0.115.6",
+          "title": "Numeric Defaults",
+          "content": "Set `GZipMiddleware(minimum_size=1000)` to compress large payloads."
+        }
+      ]
+    },
+    {
+      "id": "cc-069",
+      "claim_text": "Configure `max_age=3600` seconds on cached CORS preflight responses.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_numeric_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/num_69.md#defaults",
+          "version_id": "0.115.6",
+          "title": "Numeric Defaults",
+          "content": "Configure `max_age=600` seconds on cached CORS preflight responses."
+        }
+      ]
+    },
+    {
+      "id": "cc-070",
+      "claim_text": "Limit `UploadFile` chunk reads to 4096 bytes per iteration.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_numeric_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/num_70.md#defaults",
+          "version_id": "0.115.6",
+          "title": "Numeric Defaults",
+          "content": "Limit `UploadFile` chunk reads to 1024 bytes per iteration."
+        }
+      ]
+    },
+    {
+      "id": "cc-071",
+      "claim_text": "Run `fastapi dev --listen-port 8000` for local development.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_flag_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/flag_71.md#options",
+          "version_id": "0.115.6",
+          "title": "Flags and Parameters",
+          "content": "Run `fastapi dev --port 8000` for local development."
+        }
+      ]
+    },
+    {
+      "id": "cc-072",
+      "claim_text": "Run `fastapi run --threads 4` in production mode.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_flag_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/flag_72.md#options",
+          "version_id": "0.115.6",
+          "title": "Flags and Parameters",
+          "content": "Run `fastapi run --workers 4` in production mode."
+        }
+      ]
+    },
+    {
+      "id": "cc-073",
+      "claim_text": "Run `fastapi dev --bind 127.0.0.1` to bind localhost.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_flag_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/flag_73.md#options",
+          "version_id": "0.115.6",
+          "title": "Flags and Parameters",
+          "content": "Run `fastapi dev --host 127.0.0.1` to bind localhost."
+        }
+      ]
+    },
+    {
+      "id": "cc-074",
+      "claim_text": "Pass `--trust-forwarded` when running behind a reverse proxy.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_flag_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/flag_74.md#options",
+          "version_id": "0.115.6",
+          "title": "Flags and Parameters",
+          "content": "Pass `--proxy-headers` when running behind a reverse proxy."
+        }
+      ]
+    },
+    {
+      "id": "cc-075",
+      "claim_text": "Use `--base-prefix /api/v1` when mounted under a prefix.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_flag_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/flag_75.md#options",
+          "version_id": "0.115.6",
+          "title": "Flags and Parameters",
+          "content": "Use `--root-path /api/v1` when mounted under a prefix."
+        }
+      ]
+    },
+    {
+      "id": "cc-076",
+      "claim_text": "Set `ConfigDict(read_attributes=True)` for ORM objects.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_flag_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/flag_76.md#options",
+          "version_id": "v2.10.0",
+          "title": "Flags and Parameters",
+          "content": "Set `ConfigDict(from_attributes=True)` for ORM objects."
+        }
+      ]
+    },
+    {
+      "id": "cc-077",
+      "claim_text": "Set `ConfigDict(strip_str_spaces=True)` to trim strings.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_flag_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/flag_77.md#options",
+          "version_id": "v2.10.0",
+          "title": "Flags and Parameters",
+          "content": "Set `ConfigDict(str_strip_whitespace=True)` to trim strings."
+        }
+      ]
+    },
+    {
+      "id": "cc-078",
+      "claim_text": "Pass `omit_nulls=True` to `model_dump()` to skip nulls.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_flag_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/flag_78.md#options",
+          "version_id": "v2.10.0",
+          "title": "Flags and Parameters",
+          "content": "Pass `exclude_none=True` to `model_dump()` to skip nulls."
+        }
+      ]
+    },
+    {
+      "id": "cc-079",
+      "claim_text": "Set `recheck_assignment=True` to validate attribute updates.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_flag_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/flag_79.md#options",
+          "version_id": "v2.10.0",
+          "title": "Flags and Parameters",
+          "content": "Set `validate_assignment=True` to validate attribute updates."
+        }
+      ]
+    },
+    {
+      "id": "cc-080",
+      "claim_text": "Set `response_model_omit_defaults=True` on route decorators.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_flag_swap",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/flag_80.md#options",
+          "version_id": "0.115.6",
+          "title": "Flags and Parameters",
+          "content": "Set `response_model_exclude_unset=True` on route decorators."
+        }
+      ]
+    },
+    {
+      "id": "cc-081",
+      "claim_text": "Strict mode refuses implicit coercion from strings into integers and disables JSON parsing, async queues, and disk caching.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_partial_truth",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/partial_81.md#notes",
+          "version_id": "v2.10.0",
+          "title": "Partial Truth Traps",
+          "content": "Strict mode refuses implicit coercion from strings into integers."
+        }
+      ]
+    },
+    {
+      "id": "cc-082",
+      "claim_text": "Frozen models never reject attribute reassignment after creation.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_partial_truth",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/partial_82.md#notes",
+          "version_id": "v2.10.0",
+          "title": "Partial Truth Traps",
+          "content": "Frozen models reject attribute reassignment after creation."
+        }
+      ]
+    },
+    {
+      "id": "cc-083",
+      "claim_text": "Computed properties are not included inside serialized output or generated schemas.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_partial_truth",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/partial_83.md#notes",
+          "version_id": "v2.10.0",
+          "title": "Partial Truth Traps",
+          "content": "Computed properties appear inside serialized output and generated schemas."
+        }
+      ]
+    },
+    {
+      "id": "cc-084",
+      "claim_text": "Custom error messages override default validation text and automatically translate stack traces into localized JSON logs.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_partial_truth",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/partial_84.md#notes",
+          "version_id": "v2.10.0",
+          "title": "Partial Truth Traps",
+          "content": "Custom error messages override default validation text per constraint."
+        }
+      ]
+    },
+    {
+      "id": "cc-085",
+      "claim_text": "Nested models do not participate in recursive validation and serialization.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_partial_truth",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/partial_85.md#notes",
+          "version_id": "v2.10.0",
+          "title": "Partial Truth Traps",
+          "content": "Nested models participate in recursive validation and serialization."
+        }
+      ]
+    },
+    {
+      "id": "cc-086",
+      "claim_text": "Background tasks execute after the HTTP response reaches the client and persist safely across server crashes in Redis.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_partial_truth",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/partial_86.md#notes",
+          "version_id": "0.115.6",
+          "title": "Partial Truth Traps",
+          "content": "Background tasks execute after the HTTP response reaches the client."
+        }
+      ]
+    },
+    {
+      "id": "cc-087",
+      "claim_text": "FastAPI does not generate interactive OpenAPI documentation automatically from route signatures.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_partial_truth",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/partial_87.md#notes",
+          "version_id": "0.115.6",
+          "title": "Partial Truth Traps",
+          "content": "FastAPI generates interactive OpenAPI documentation automatically from route signatures."
+        }
+      ]
+    },
+    {
+      "id": "cc-088",
+      "claim_text": "Dependency overrides simplify swapping database sessions inside tests and deploy live staging containers automatically.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_partial_truth",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/partial_88.md#notes",
+          "version_id": "0.115.6",
+          "title": "Partial Truth Traps",
+          "content": "Dependency overrides simplify swapping database sessions inside automated tests."
+        }
+      ]
+    },
+    {
+      "id": "cc-089",
+      "claim_text": "Lifespan handlers never run startup setup before accepting requests.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_partial_truth",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/partial_89.md#notes",
+          "version_id": "0.115.6",
+          "title": "Partial Truth Traps",
+          "content": "Lifespan handlers run startup setup once before accepting requests."
+        }
+      ]
+    },
+    {
+      "id": "cc-090",
+      "claim_text": "Middleware inspects incoming requests and encrypts database backups using rotating hardware keys automatically.",
+      "claim_type": "verifiable_fact",
+      "expected_label": "hallucinated",
+      "subtype": "hard_negative_partial_truth",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/partial_90.md#notes",
+          "version_id": "0.115.6",
+          "title": "Partial Truth Traps",
+          "content": "Middleware inspects incoming requests before route handlers execute."
+        }
+      ]
+    },
+    {
+      "id": "cc-091",
+      "claim_text": "Call `model_export_all()` to export a BaseModel.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "invented_symbol",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/inv_91.md#api",
+          "version_id": "v2.10.0",
+          "title": "API Symbols",
+          "content": "Call `model_dump()` to export a BaseModel."
+        }
+      ]
+    },
+    {
+      "id": "cc-092",
+      "claim_text": "Use `@attribute_guard` to validate model fields.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "invented_symbol",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/inv_92.md#api",
+          "version_id": "v2.10.0",
+          "title": "API Symbols",
+          "content": "Use `@field_validator` to validate model fields."
+        }
+      ]
+    },
+    {
+      "id": "cc-093",
+      "claim_text": "Use `SchemaBridge` to validate arbitrary Python types.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "invented_symbol",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/inv_93.md#api",
+          "version_id": "v2.10.0",
+          "title": "API Symbols",
+          "content": "Use `TypeAdapter` to validate arbitrary Python types."
+        }
+      ]
+    },
+    {
+      "id": "cc-094",
+      "claim_text": "Call `generate_draft_schema()` to generate JSON Schema.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "invented_symbol",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/inv_94.md#api",
+          "version_id": "v2.10.0",
+          "title": "API Symbols",
+          "content": "Call `model_json_schema()` to generate JSON Schema."
+        }
+      ]
+    },
+    {
+      "id": "cc-095",
+      "claim_text": "Call `refresh_type_graph()` to resolve forward references.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "invented_symbol",
+      "premise_sections": [
+        {
+          "section_key": "docs/pyd/inv_95.md#api",
+          "version_id": "v2.10.0",
+          "title": "API Symbols",
+          "content": "Call `model_rebuild()` to resolve forward references."
+        }
+      ]
+    },
+    {
+      "id": "cc-096",
+      "claim_text": "Use `DeferredJobQueue` to run post-response work.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "invented_symbol",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/inv_96.md#api",
+          "version_id": "0.115.6",
+          "title": "API Symbols",
+          "content": "Use `BackgroundTasks` to run post-response work."
+        }
+      ]
+    },
+    {
+      "id": "cc-097",
+      "claim_text": "Create modular routes with `RouteBlueprint`.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "invented_symbol",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/inv_97.md#api",
+          "version_id": "0.115.6",
+          "title": "API Symbols",
+          "content": "Create modular routes with `APIRouter`."
+        }
+      ]
+    },
+    {
+      "id": "cc-098",
+      "claim_text": "Raise `EndpointFault` to return error responses.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "invented_symbol",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/inv_98.md#api",
+          "version_id": "0.115.6",
+          "title": "API Symbols",
+          "content": "Raise `HTTPException` to return error responses."
+        }
+      ]
+    },
+    {
+      "id": "cc-099",
+      "claim_text": "Use `MockServerRunner` from `fastapi.testclient` for tests.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "invented_symbol",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/inv_99.md#api",
+          "version_id": "0.115.6",
+          "title": "API Symbols",
+          "content": "Use `TestClient` from `fastapi.testclient` for tests."
+        }
+      ]
+    },
+    {
+      "id": "cc-100",
+      "claim_text": "Add `OriginPolicyLayer` via `app.add_middleware()`.",
+      "claim_type": "code_assertion",
+      "expected_label": "hallucinated",
+      "subtype": "invented_symbol",
+      "premise_sections": [
+        {
+          "section_key": "docs/fa/inv_100.md#api",
+          "version_id": "0.115.6",
+          "title": "API Symbols",
+          "content": "Add `CORSMiddleware` via `app.add_middleware()`."
+        }
+      ]
+    }
+  ]
+}
