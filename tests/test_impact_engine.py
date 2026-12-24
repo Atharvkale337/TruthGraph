@@ -734,7 +734,10 @@ def test_failed_repair_stores_candidate_and_approve_candidate_promotes_override(
             )
         )
         assert len(override_edges) == 1
-        assert all(edge.relation == "human_override" for edge in override_edges)
+        assert override_edges[0].section_id == sec_v2.id
+        assert override_edges[0].relation == "human_override"
+        assert override_edges[0].nli_label == "human_override"
+        assert override_edges[0].nli_score == 0.0
         assert {edge.section_key for edge in override_edges} == {"docs/timeouts.md#default"}
 
         # Event logged for approval.
@@ -1295,4 +1298,453 @@ def test_pg_path2_query_compiles_with_cosine_distance_and_overlap() -> None:
     sql = str(stmt.compile(dialect=postgresql.dialect()))
     assert "<=>" in sql
     assert "&&" in sql
+
+
+def test_resume_skips_answer_auto_repaired_by_same_snapshot() -> None:
+    engine = _make_sqlite_engine()
+    embedder = HashFakeEmbeddingProvider(dim=EMBEDDING_DIM)
+    with Session(engine) as session:
+        src = _create_source(session)
+        v1 = _create_snapshot(session, src, "v1", impact_status="completed")
+        sec_v1 = _add_section(
+            session,
+            src,
+            v1,
+            "docs/api.md#limit",
+            "Limit",
+            "Limit is 10.",
+            embedder,
+            is_current=False,
+        )
+        ans_first, _ = _add_verified_answer(
+            session,
+            question="What is the API limit?",
+            answer_text="Limit is 10.",
+            claim_text="Limit is 10.",
+            claim_type="verifiable_fact",
+            evidence_sections=[sec_v1],
+            embedding=embedder.embed_texts(["Limit is 10."])[0],
+        )
+        ans_second, _ = _add_verified_answer(
+            session,
+            question="What is the second limit note?",
+            answer_text="Limit is 10 (second).",
+            claim_text="Limit is 10 second.",
+            claim_type="verifiable_fact",
+            evidence_sections=[sec_v1],
+            embedding=embedder.embed_texts(["Limit is 10 second."])[0],
+        )
+
+        v2 = _create_snapshot(session, src, "v2", parent_snapshot_id=v1.id, impact_status="pending")
+        sec_v2 = _add_section(
+            session,
+            src,
+            v2,
+            "docs/api.md#limit",
+            "Limit",
+            "Limit is 20.",
+            embedder,
+            is_current=True,
+        )
+        _add_diff(session, src, v1, v2, "modified", [sec_v1.id], [sec_v2.id])
+        session.commit()
+
+        llm_first = FakeLLMClient(
+            [
+                DraftAnswerPayload(
+                    answer_text="Limit is 20.",
+                    temporal_intent="current_state",
+                    as_of_version_id=None,
+                    claims=[
+                        DecomposedClaim(
+                            claim_text="Limit is 20.",
+                            claim_type="verifiable_fact",
+                            entities=[],
+                        )
+                    ],
+                )
+            ]
+        )
+
+        def crash_on_second(premise: str, hypothesis: str) -> NLIScores:
+            if "second" in hypothesis:
+                raise RuntimeError("transient nli failure")
+            if "Limit is 20." in premise and "Limit is 20." in hypothesis:
+                return NLIScores(entailment=0.95, neutral=0.03, contradiction=0.02)
+            return NLIScores(entailment=0.05, neutral=0.10, contradiction=0.85)
+
+        with pytest.raises(RuntimeError, match="transient nli failure"):
+            run_impact_for_snapshot(
+                session, v2.id, llm_first, embedder, MockNLIVerifier(crash_on_second)
+            )
+
+        session.refresh(v2)
+        session.refresh(ans_first)
+        assert v2.impact_status == "failed"
+        assert ans_first.status == AnswerStatus.SUPERSEDED.value
+        repaired_first = session.scalars(
+            select(Answer).where(Answer.parent_answer_id == ans_first.id)
+        ).one()
+        assert repaired_first.suppressed_snapshot_id == v2.id
+
+        # Also clear suppressed_snapshot_id to confirm the parent_answer_id guard itself works.
+        repaired_first.suppressed_snapshot_id = None
+        session.commit()
+
+        llm_resume = FakeLLMClient(
+            [
+                DraftAnswerPayload(
+                    answer_text="Limit is 20 (updated).",
+                    temporal_intent="current_state",
+                    as_of_version_id=None,
+                    claims=[
+                        DecomposedClaim(
+                            claim_text="Limit is 20.",
+                            claim_type="verifiable_fact",
+                            entities=[],
+                        )
+                    ],
+                )
+            ]
+        )
+
+        def scorer_resume(premise: str, hypothesis: str) -> NLIScores:
+            if "Limit is 20." in premise and "Limit is 20." in hypothesis:
+                return NLIScores(entailment=0.95, neutral=0.03, contradiction=0.02)
+            return NLIScores(entailment=0.05, neutral=0.10, contradiction=0.85)
+
+        summary = run_impact_for_snapshot(
+            session, v2.id, llm_resume, embedder, MockNLIVerifier(scorer_resume)
+        )
+        assert summary.candidates_checked == 1
+        assert summary.auto_repaired == 1
+        session.refresh(v2)
+        session.refresh(repaired_first)
+        session.refresh(ans_second)
+        assert v2.impact_status == "completed"
+        assert repaired_first.status == AnswerStatus.VERIFIED.value
+        assert ans_second.status == AnswerStatus.SUPERSEDED.value
+        assert (
+            session.scalars(
+                select(Answer).where(Answer.parent_answer_id == repaired_first.id)
+            ).first()
+            is None
+        )
+
+
+def test_path2_contradiction_not_masked_by_missing_code_symbol() -> None:
+    engine = _make_sqlite_engine()
+    embedder = HashFakeEmbeddingProvider(dim=EMBEDDING_DIM)
+    with Session(engine) as session:
+        src = _create_source(session)
+        v1 = _create_snapshot(session, src, "v1", impact_status="completed")
+        sec_v1 = _add_section(
+            session,
+            src,
+            v1,
+            "docs/retry.md#cli",
+            "Retry CLI",
+            "Use @retry with --max-attempts to enable retries.",
+            embedder,
+            is_current=False,
+            embedding=_basis_vec(4),
+            entities=["@retry", "--max-attempts"],
+        )
+        draft, _ = _add_verified_answer(
+            session,
+            artifact_type="external_draft",
+            question=None,
+            answer_text="Use @retry with --max-attempts.",
+            claim_text="Use @retry with --max-attempts to enable retries.",
+            claim_type="code_assertion",
+            evidence_sections=[sec_v1],
+            embedding=_basis_vec(4),
+            entities=["@retry", "--max-attempts"],
+        )
+
+        v2 = _create_snapshot(session, src, "v2", parent_snapshot_id=v1.id)
+        _add_section(
+            session,
+            src,
+            v2,
+            "docs/retry.md#cli",
+            "Retry CLI",
+            "Use @retry with --max-attempts to enable retries.",
+            embedder,
+            is_current=True,
+            embedding=_basis_vec(4),
+            entities=["@retry", "--max-attempts"],
+        )
+        # Added section omits --max-attempts and contradicts @retry without lifecycle cues.
+        added = _add_section(
+            session,
+            src,
+            v2,
+            "docs/retry.md#policy",
+            "Retry Policy",
+            "Automatic @retry is forbidden in production services.",
+            embedder,
+            is_current=True,
+            embedding=_basis_vec(4),
+            entities=["@retry"],
+        )
+        _add_diff(session, src, v1, v2, "added", [], [added.id])
+        session.commit()
+
+        def scorer(premise: str, hypothesis: str) -> NLIScores:
+            if "forbidden in production" in premise:
+                return NLIScores(entailment=0.04, neutral=0.08, contradiction=0.88)
+            return NLIScores(entailment=0.92, neutral=0.06, contradiction=0.02)
+
+        summary = run_impact_for_snapshot(
+            session, v2.id, FakeLLMClient([]), embedder, MockNLIVerifier(scorer)
+        )
+        assert summary.candidates_checked == 1
+        assert summary.stale_drafts == 1
+        assert summary.skipped_valid == 0
+        assert summary.nli_calls >= 1
+        session.refresh(draft)
+        assert draft.status == AnswerStatus.STALE.value
+
+
+def test_split_diff_multi_symbol_code_assertion_stays_valid() -> None:
+    engine = _make_sqlite_engine()
+    embedder = HashFakeEmbeddingProvider(dim=EMBEDDING_DIM)
+    with Session(engine) as session:
+        src = _create_source(session)
+        v1 = _create_snapshot(session, src, "v1", impact_status="completed")
+        sec_v1 = _add_section(
+            session,
+            src,
+            v1,
+            "docs/retry.md#all",
+            "Retries",
+            "Use @retry with --max-attempts to configure retries.",
+            embedder,
+            is_current=False,
+            embedding=_basis_vec(6),
+            entities=["@retry", "--max-attempts"],
+        )
+        ans, _ = _add_verified_answer(
+            session,
+            question="How do I configure retries?",
+            answer_text="Use @retry with --max-attempts.",
+            claim_text="Use @retry with --max-attempts to configure retries.",
+            claim_type="code_assertion",
+            evidence_sections=[sec_v1],
+            embedding=_basis_vec(6),
+            entities=["@retry", "--max-attempts"],
+        )
+
+        v2 = _create_snapshot(session, src, "v2", parent_snapshot_id=v1.id)
+        part_one = _add_section(
+            session,
+            src,
+            v2,
+            "docs/retry.md#decorator",
+            "Retry Decorator",
+            "Use @retry to enable retry handling.",
+            embedder,
+            is_current=True,
+            embedding=_basis_vec(6),
+            entities=["@retry"],
+        )
+        part_two = _add_section(
+            session,
+            src,
+            v2,
+            "docs/retry.md#flag",
+            "Retry Flag",
+            "Pass --max-attempts to configure retry count.",
+            embedder,
+            is_current=True,
+            embedding=_basis_vec(6),
+            entities=["--max-attempts"],
+        )
+        _add_diff(session, src, v1, v2, "split", [sec_v1.id], [part_one.id, part_two.id])
+        session.commit()
+
+        verifier = MockNLIVerifier(
+            default_scores=NLIScores(entailment=0.90, neutral=0.08, contradiction=0.02)
+        )
+        llm = FakeLLMClient([])
+        summary = run_impact_for_snapshot(session, v2.id, llm, embedder, verifier)
+        assert summary.candidates_checked == 1
+        assert summary.skipped_valid == 1
+        assert summary.auto_repaired == 0
+        assert summary.needs_review == 0
+        assert summary.llm_calls == 0
+        session.refresh(ans)
+        assert ans.status == AnswerStatus.VERIFIED.value
+
+
+def test_approve_candidate_without_verifiable_claims_keeps_extra_sections() -> None:
+    engine = _make_sqlite_engine()
+    embedder = HashFakeEmbeddingProvider(dim=EMBEDDING_DIM)
+    with Session(engine) as session:
+        src = _create_source(session)
+        v1 = _create_snapshot(session, src, "v1", impact_status="completed")
+        sec_v1 = _add_section(
+            session, src, v1, "docs/note.md#a", "Note", "Updated note.", embedder, is_current=True
+        )
+        ans = Answer(
+            artifact_type="qa",
+            question="Any note?",
+            temporal_intent="current_state",
+            answer_text="Original.",
+            status=AnswerStatus.NEEDS_REVIEW.value,
+        )
+        session.add(ans)
+        session.flush()
+        session.add(
+            Claim(
+                answer_id=ans.id,
+                claim_index=0,
+                claim_type="non_verifiable",
+                claim_text="Caveat only.",
+                embedding=None,
+                entities=[],
+                verification_status="non_verifiable",
+                nli_score=None,
+                verifier_model="mock-nli",
+                thresholds_version="v1:s=0.75,c=0.70,u=0.45",
+            )
+        )
+        session.add(
+            CandidateRepair(
+                answer_id=ans.id,
+                snapshot_id=v1.id,
+                candidate_text="Human approved note.",
+                failure_reason="all non-verifiable",
+                conflicting_section_ids=[sec_v1.id],
+            )
+        )
+        session.commit()
+
+        promoted = approve_candidate(session, ans.id)
+        edges = list(
+            session.scalars(
+                select(ClaimEvidence)
+                .join(Claim, Claim.id == ClaimEvidence.claim_id)
+                .where(Claim.answer_id == promoted.id)
+            )
+        )
+        assert len(edges) == 1
+        assert edges[0].section_id == sec_v1.id
+        assert edges[0].relation == "human_override"
+        assert edges[0].nli_label == "human_override"
+
+
+def test_as_of_version_correction_repair_excludes_v1_and_preserves_intent() -> None:
+    engine = _make_sqlite_engine()
+    embedder = HashFakeEmbeddingProvider(dim=EMBEDDING_DIM)
+    with Session(engine) as session:
+        src = _create_source(session)
+        v1 = _create_snapshot(session, src, "v1", impact_status="completed")
+        sec_a_v1 = _add_section(
+            session,
+            src,
+            v1,
+            "docs/rates.md#default",
+            "Rates",
+            "Default v1 rate is 10 per second.",
+            embedder,
+            is_current=False,
+        )
+        sec_b_v1 = _add_section(
+            session,
+            src,
+            v1,
+            "docs/rates.md#burst",
+            "Burst",
+            "Burst v1 cap is 50 requests.",
+            embedder,
+            is_current=False,
+        )
+        old_ans, _ = _add_verified_answer(
+            session,
+            question="What is the default v1 rate?",
+            answer_text="As of v1, default rate was 10 per second.",
+            claim_text="Default v1 rate is 10 per second.",
+            claim_type="verifiable_fact",
+            evidence_sections=[sec_a_v1],
+            embedding=embedder.embed_texts(["Default v1 rate is 10 per second."])[0],
+            temporal_intent="as_of_version",
+            as_of_version_id="v1",
+        )
+
+        v2 = _create_snapshot(session, src, "v2", parent_snapshot_id=v1.id)
+        sec_a_v2 = _add_section(
+            session,
+            src,
+            v2,
+            "docs/rates.md#default",
+            "Rates",
+            "Correction: default v1 rate was 5 per second.",
+            embedder,
+            is_current=True,
+        )
+        _add_diff(
+            session,
+            src,
+            v1,
+            v2,
+            "modified",
+            [sec_a_v1.id],
+            [sec_a_v2.id],
+            change_classification="correction",
+        )
+        session.commit()
+
+        # LLM attempts to return current_state + as_of_version_id=None; engine must preserve both.
+        llm = FakeLLMClient(
+            [
+                DraftAnswerPayload(
+                    answer_text="Correction: default v1 rate was 5 per second.",
+                    temporal_intent="current_state",
+                    as_of_version_id=None,
+                    claims=[
+                        DecomposedClaim(
+                            claim_text="Default v1 rate was 5 per second.",
+                            claim_type="verifiable_fact",
+                            entities=[],
+                        )
+                    ],
+                )
+            ]
+        )
+
+        def scorer(premise: str, hypothesis: str) -> NLIScores:
+            if "was 5 per second" in premise and "was 5 per second" in hypothesis:
+                return NLIScores(entailment=0.95, neutral=0.03, contradiction=0.02)
+            if "Burst v1 cap" in premise:
+                return NLIScores(entailment=0.05, neutral=0.90, contradiction=0.05)
+            return NLIScores(entailment=0.05, neutral=0.10, contradiction=0.85)
+
+        summary = run_impact_for_snapshot(session, v2.id, llm, embedder, MockNLIVerifier(scorer))
+        assert summary.auto_repaired == 1
+
+        # Repair prompt must contain corrected v2 section and exclude uncorrected v1 section.
+        repair_user = llm.calls[0][1]
+        assert "Correction: default v1 rate was 5 per second." in repair_user
+        assert "Default v1 rate is 10 per second." not in repair_user
+        # Unrelated historical v1 context remains available.
+        assert sec_b_v1.content in repair_user
+
+        new_ans = session.scalars(
+            select(Answer).where(Answer.parent_answer_id == old_ans.id)
+        ).one()
+        assert new_ans.status == AnswerStatus.VERIFIED.value
+        assert new_ans.temporal_intent == "as_of_version"
+        assert new_ans.as_of_version_id == "v1"
+        assert new_ans.suppressed_snapshot_id == v2.id
+        ev_rows = list(
+            session.scalars(
+                select(ClaimEvidence)
+                .join(Claim, Claim.id == ClaimEvidence.claim_id)
+                .where(Claim.answer_id == new_ans.id)
+            )
+        )
+        assert len(ev_rows) == 1
+        assert ev_rows[0].section_id == sec_a_v2.id
 

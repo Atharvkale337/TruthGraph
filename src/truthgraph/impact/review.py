@@ -90,8 +90,52 @@ def approve_candidate(session: Session, answer_id: uuid.UUID) -> Answer:
     )
 
     extra_section_ids = list(dict.fromkeys(candidate.conflicting_section_ids or ()))
-    seen_section_ids: set[uuid.UUID] = set()
-    seen_source_keys: set[tuple[uuid.UUID, str]] = set()
+    extra_sections: list[Section] = []
+    preferred_by_source_key: dict[tuple[uuid.UUID, str], Section] = {}
+    if extra_section_ids:
+        loaded_extras = list(
+            session.scalars(select(Section).where(Section.id.in_(extra_section_ids))).all()
+        )
+        extras_by_id = {sec.id: sec for sec in loaded_extras}
+        for sec_id in extra_section_ids:
+            sec = extras_by_id.get(sec_id)
+            if sec is None:
+                continue
+            extra_sections.append(sec)
+            key_pair = (sec.source_id, sec.section_key)
+            existing_pref = preferred_by_source_key.get(key_pair)
+            if existing_pref is None or (sec.is_current and not existing_pref.is_current):
+                preferred_by_source_key[key_pair] = sec
+
+    old_evidence_by_claim: dict[uuid.UUID, list[ClaimEvidence]] = {}
+    unresolved_keys: dict[uuid.UUID, set[str]] = {}
+    for old_claim in old_claims:
+        ev_rows = list(
+            session.scalars(
+                select(ClaimEvidence).where(ClaimEvidence.claim_id == old_claim.id)
+            ).all()
+        )
+        old_evidence_by_claim[old_claim.id] = ev_rows
+        for ev in ev_rows:
+            key_pair = (ev.source_id, ev.section_key)
+            if key_pair not in preferred_by_source_key:
+                unresolved_keys.setdefault(ev.source_id, set()).add(ev.section_key)
+
+    # Prefer the current active section over a superseded v1 citation when conflict IDs omit it.
+    for ev_source_id, sec_keys in unresolved_keys.items():
+        current_rows = list(
+            session.scalars(
+                select(Section).where(
+                    Section.source_id == ev_source_id,
+                    Section.section_key.in_(sec_keys),
+                    Section.is_current.is_(True),
+                )
+            ).all()
+        )
+        for sec in current_rows:
+            preferred_by_source_key[(sec.source_id, sec.section_key)] = sec
+
+    attached_source_keys: set[tuple[uuid.UUID, str]] = set()
     first_verifiable_claim_id: uuid.UUID | None = None
 
     for old_claim in old_claims:
@@ -112,50 +156,70 @@ def approve_candidate(session: Session, answer_id: uuid.UUID) -> Answer:
         if first_verifiable_claim_id is None and old_claim.claim_type != "non_verifiable":
             first_verifiable_claim_id = new_claim.id
 
-        old_evidence = list(
-            session.scalars(
-                select(ClaimEvidence).where(ClaimEvidence.claim_id == old_claim.id)
-            ).all()
-        )
-        for ev in old_evidence:
-            seen_section_ids.add(ev.section_id)
-            seen_source_keys.add((ev.source_id, ev.section_key))
+        claim_seen_keys: set[tuple[uuid.UUID, str]] = set()
+        for ev in old_evidence_by_claim[old_claim.id]:
+            key_pair = (ev.source_id, ev.section_key)
+            if key_pair in claim_seen_keys:
+                continue
+            claim_seen_keys.add(key_pair)
+            attached_source_keys.add(key_pair)
+            target_sec = preferred_by_source_key.get(key_pair)
             session.add(
                 ClaimEvidence(
                     claim_id=new_claim.id,
-                    section_id=ev.section_id,
-                    section_key=ev.section_key,
-                    source_id=ev.source_id,
+                    section_id=target_sec.id if target_sec is not None else ev.section_id,
+                    section_key=(
+                        target_sec.section_key if target_sec is not None else ev.section_key
+                    ),
+                    source_id=target_sec.source_id if target_sec is not None else ev.source_id,
                     relation="human_override",
-                    nli_label=ev.nli_label,
-                    nli_score=ev.nli_score,
+                    nli_label="human_override",
+                    nli_score=0.0,
                     verifier_model="human_override",
                 )
             )
 
-    if first_verifiable_claim_id is not None and extra_section_ids:
-        missing_ids = [sec_id for sec_id in extra_section_ids if sec_id not in seen_section_ids]
-        if missing_ids:
-            extra_sections = list(
-                session.scalars(select(Section).where(Section.id.in_(missing_ids))).all()
+    missing_extras: list[Section] = []
+    seen_extra_keys: set[tuple[uuid.UUID, str]] = set()
+    for sec in extra_sections:
+        key_pair = (sec.source_id, sec.section_key)
+        if key_pair in attached_source_keys or key_pair in seen_extra_keys:
+            continue
+        seen_extra_keys.add(key_pair)
+        missing_extras.append(preferred_by_source_key.get(key_pair, sec))
+
+    if missing_extras:
+        anchor_claim_id = first_verifiable_claim_id
+        if anchor_claim_id is None:
+            anchor_claim = Claim(
+                answer_id=promoted.id,
+                claim_index=len(old_claims),
+                claim_type="verifiable_fact",
+                claim_text=candidate.candidate_text,
+                embedding=None,
+                entities=[],
+                verification_status="human_override",
+                nli_score=0.0,
+                verifier_model="human_override",
+                thresholds_version="human_override",
             )
-            for sec in extra_sections:
-                key_pair = (sec.source_id, sec.section_key)
-                if key_pair in seen_source_keys:
-                    continue
-                seen_source_keys.add(key_pair)
-                session.add(
-                    ClaimEvidence(
-                        claim_id=first_verifiable_claim_id,
-                        section_id=sec.id,
-                        section_key=sec.section_key,
-                        source_id=sec.source_id,
-                        relation="human_override",
-                        nli_label="human_override",
-                        nli_score=0.0,
-                        verifier_model="human_override",
-                    )
+            session.add(anchor_claim)
+            session.flush()
+            anchor_claim_id = anchor_claim.id
+
+        for sec in missing_extras:
+            session.add(
+                ClaimEvidence(
+                    claim_id=anchor_claim_id,
+                    section_id=sec.id,
+                    section_key=sec.section_key,
+                    source_id=sec.source_id,
+                    relation="human_override",
+                    nli_label="human_override",
+                    nli_score=0.0,
+                    verifier_model="human_override",
                 )
+            )
 
     old_answer.status = new_old_status.value
     session.execute(delete(CandidateRepair).where(CandidateRepair.answer_id == answer_id))

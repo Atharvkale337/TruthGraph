@@ -55,6 +55,7 @@ from truthgraph.verification.qa_service import (
     _get_verifier_model,
     _verify_claims,
 )
+from truthgraph.verification.symbols import verify_code_symbols
 
 logger = logging.getLogger(__name__)
 
@@ -294,6 +295,10 @@ def _eligible_answer_ids_subquery(source_id: uuid.UUID, snapshot_id: uuid.UUID):
                 Answer.suppressed_snapshot_id.is_(None),
                 Answer.suppressed_snapshot_id != snapshot_id,
             ),
+            or_(
+                Answer.parent_answer_id.is_(None),
+                Answer.parent_answer_id.not_in(already_processed),
+            ),
             Answer.id.in_(linked_answers),
             Answer.id.not_in(already_processed),
         )
@@ -475,6 +480,17 @@ def _build_supersession_prompt(claim_text: str, section: RetrievedSection) -> tu
     return _SUPERSESSION_SYSTEM_PROMPT, user
 
 
+def _all_active_symbols_pass(
+    claim_text: str,
+    sections: dict[uuid.UUID, RetrievedSection],
+) -> bool:
+    section_texts = [
+        f"{sec.title}\n{sec.content}".strip() if sec.title else sec.content
+        for sec in sections.values()
+    ]
+    return verify_code_symbols(claim_text, section_texts).passed
+
+
 def _evaluate_claim(
     session: Session,
     snapshot_source_id: uuid.UUID,
@@ -497,15 +513,20 @@ def _evaluate_claim(
     }
     all_active = dict(cited_map)
     all_active.update(path2_retrieved)
+    # Keep split replacement pieces inside cited_map so multi-symbol checks span all pieces.
+    external_path2 = {
+        sec_id: entry for sec_id, entry in match.path2_sections.items() if sec_id not in cited_map
+    }
 
     claim_entailed = False
 
-    # Evaluate Path-2 sections individually so an unchanged citation never masks deprecation cues.
-    for sec_id, (sec, _ver_id) in match.path2_sections.items():
+    # Evaluate non-cited Path-2 sections individually without single-section symbol short-circuit
+    # so missing co-symbols never mask contradictions or lifecycle/deprecation cues.
+    for sec_id, (sec, _ver_id) in external_path2.items():
         retrieved_sec = path2_retrieved[sec_id]
         verdict = verify_claim_against_sections(
             claim.claim_text,
-            claim.claim_type,
+            "verifiable_fact",
             [retrieved_sec],
             verifier,
             thresholds,
@@ -519,7 +540,10 @@ def _evaluate_claim(
                 active_sections=all_active,
             )
         if verdict.verdict == "supported" or verdict.best_entailment >= thresholds.t_support:
-            claim_entailed = True
+            if claim.claim_type != "code_assertion" or _all_active_symbols_pass(
+                claim.claim_text, all_active
+            ):
+                claim_entailed = True
             continue
         if verdict.verdict in ("unsupported", "uncertain") and _has_lifecycle_cue(sec):
             sys_prompt, user_prompt = _build_supersession_prompt(claim.claim_text, retrieved_sec)
@@ -549,12 +573,12 @@ def _evaluate_claim(
                     active_sections=all_active,
                 )
 
-    remaining_cited = [sec for sec_id, sec in cited_map.items() if sec_id not in path2_retrieved]
-    if remaining_cited:
+    cited_sections = list(cited_map.values())
+    if cited_sections:
         verdict = verify_claim_against_sections(
             claim.claim_text,
             claim.claim_type,
-            remaining_cited,
+            cited_sections,
             verifier,
             thresholds,
         )
@@ -564,7 +588,7 @@ def _evaluate_claim(
                 + [m.section_id for m in verdict.evidence_matches if m.nli_label == "contradiction"]
             )
             if not contra_ids:
-                contra_ids = [sec.section_id for sec in remaining_cited]
+                contra_ids = [sec.section_id for sec in cited_sections]
             return _ClaimEvalOutcome(
                 status="stale",
                 trigger_type="citation_lineage",
@@ -579,7 +603,7 @@ def _evaluate_claim(
         return _ClaimEvalOutcome(status="valid", active_sections=all_active)
 
     trigger = "citation_lineage" if match.affected_by_path1 else "path2_unsupported"
-    fallback_ids = list(path2_retrieved.keys()) + [sec.section_id for sec in remaining_cited]
+    fallback_ids = list(external_path2.keys()) + [sec.section_id for sec in cited_sections]
     return _ClaimEvalOutcome(
         status="stale",
         trigger_type=trigger,
@@ -613,26 +637,33 @@ def _persist_repaired_answer(
     session: Session,
     *,
     old_answer: Answer,
+    snapshot_id: uuid.UUID,
     payload: DraftAnswerPayload,
     claim_pairs: list[tuple[DecomposedClaim, ClaimVerdict | None]],
     claim_embeddings: list[list[float] | None],
     verifier_model: str,
     thresholds_version: str,
 ) -> Answer:
-    effective_version = (
-        old_answer.as_of_version_id
-        if old_answer.temporal_intent == "as_of_version" and old_answer.as_of_version_id is not None
-        else payload.as_of_version_id
-    )
+    if old_answer.temporal_intent in ("as_of_version", "historical"):
+        effective_intent = old_answer.temporal_intent
+        effective_version = (
+            old_answer.as_of_version_id
+            if old_answer.as_of_version_id is not None
+            else payload.as_of_version_id
+        )
+    else:
+        effective_intent = payload.temporal_intent
+        effective_version = payload.as_of_version_id
     new_answer = Answer(
         artifact_type=old_answer.artifact_type,
         question=old_answer.question,
-        temporal_intent=payload.temporal_intent,
+        temporal_intent=effective_intent,
         as_of_version_id=effective_version,
         answer_text=payload.answer_text,
         status=AnswerStatus.VERIFIED.value,
         is_auto_repaired=True,
         parent_answer_id=old_answer.id,
+        suppressed_snapshot_id=snapshot_id,
     )
     session.add(new_answer)
     session.flush()
@@ -726,6 +757,7 @@ def _attempt_qa_repair(
     stale_reason: str,
     involved_section_ids: list[uuid.UUID],
     active_sections_map: dict[uuid.UUID, RetrievedSection],
+    superseded_source_keys: set[tuple[uuid.UUID, str]],
     llm: _CountingLLMClient,
     embedder: EmbeddingProvider,
     verifier: _CountingNLIVerifier,
@@ -746,9 +778,21 @@ def _attempt_qa_repair(
         as_of_version=as_of_version,
         top_k=top_k,
     )
-    merged_by_id: dict[uuid.UUID, RetrievedSection] = {sec.section_id: sec for sec in retrieved}
-    for sec_id, sec in active_sections_map.items():
-        merged_by_id.setdefault(sec_id, sec)
+    if as_of_version is not None:
+        # On a correction repair of an as_of_version answer, never mix uncorrected v1 sections
+        # with their corrected/replaced/removed replacements.
+        excluded_keys = {
+            (sec.source_id, sec.section_key) for sec in active_sections_map.values()
+        } | superseded_source_keys
+        merged_by_id: dict[uuid.UUID, RetrievedSection] = dict(active_sections_map)
+        for sec in retrieved:
+            if (sec.source_id, sec.section_key) in excluded_keys:
+                continue
+            merged_by_id.setdefault(sec.section_id, sec)
+    else:
+        merged_by_id = {sec.section_id: sec for sec in retrieved}
+        for sec_id, sec in active_sections_map.items():
+            merged_by_id.setdefault(sec_id, sec)
     repair_sections = list(merged_by_id.values())
 
     if not repair_sections:
@@ -856,6 +900,7 @@ def _attempt_qa_repair(
     _persist_repaired_answer(
         session,
         old_answer=answer,
+        snapshot_id=snapshot_id,
         payload=payload,
         claim_pairs=claim_pairs,
         claim_embeddings=claim_embeddings,
@@ -1009,6 +1054,9 @@ def run_impact_for_snapshot(
                 session.commit()
                 continue
 
+            superseded_source_keys = {
+                (source_id, key) for key in diff_index.old_key_to_replacement_keys
+            }
             repaired = _attempt_qa_repair(
                 session,
                 answer=answer,
@@ -1017,6 +1065,7 @@ def run_impact_for_snapshot(
                 stale_reason=stale_reason,
                 involved_section_ids=involved_ids,
                 active_sections_map=active_sections_map,
+                superseded_source_keys=superseded_source_keys,
                 llm=counting_llm,
                 embedder=embedder,
                 verifier=counting_verifier,
