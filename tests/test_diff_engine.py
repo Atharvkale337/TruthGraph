@@ -96,6 +96,18 @@ def test_typo_edit_with_identical_code_and_numbers_emits_noise():
             "Configure validation behavior with `mode='before'` on your model class.",
             "Configure validation behavior with `mode='after'` on your model class.",
         ),
+        (
+            "The default maximum request timeout for client connections is 500ms in production.",
+            "The default maximum request timeout for client connections is 450ms in production.",
+        ),
+        (
+            "Keep-alive probes wait 10s before closing an idle HTTP connection pool entry.",
+            "Keep-alive probes wait 30s before closing an idle HTTP connection pool entry.",
+        ),
+        (
+            "Return value -1 indicates that no matching record exists in the current snapshot.",
+            "Return value 1 indicates that no matching record exists in the current snapshot.",
+        ),
     ],
 )
 def test_code_or_numeric_change_emits_modified_never_noise(old_text: str, new_text: str):
@@ -350,4 +362,55 @@ def test_extract_code_and_numeric_tokens_catches_subtle_changes():
     )
     assert extract_code_and_numeric_tokens("Use @validator with 500 ms.") == (
         extract_code_and_numeric_tokens("Use  @validator  with  500  ms!")
+    )
+    assert extract_code_and_numeric_tokens("Timeout is 500ms.") != extract_code_and_numeric_tokens(
+        "Timeout is 450ms."
+    )
+    assert extract_code_and_numeric_tokens("Wait 10s.") != extract_code_and_numeric_tokens(
+        "Wait 30s."
+    )
+    assert extract_code_and_numeric_tokens("Returns -1.") != extract_code_and_numeric_tokens(
+        "Returns 1."
+    )
+    utf8_tokens = extract_code_and_numeric_tokens("Encodes payloads using utf-8.")
+    assert "-8" not in utf8_tokens
+    assert "foo2" not in extract_code_and_numeric_tokens("Variable foo2 holds a value.")
+    assert "2" not in extract_code_and_numeric_tokens("Variable foo2 holds a value.")
+
+
+def test_fenced_code_blocks_tilde_info_string_and_four_backticks():
+    tilde_doc = """
+    ~~~python
+    class TildeSettings:
+        retry_limit: int = 3
+    ~~~
+    """
+    assert {"TildeSettings", "retry_limit"}.issubset(set(extract_entities(tilde_doc)))
+    assert extract_code_and_numeric_tokens(tilde_doc) != extract_code_and_numeric_tokens(
+        tilde_doc.replace("retry_limit: int = 3", "retry_limit: int = 5")
+    )
+
+    mkdocs_doc = """
+    ```python title="example.py" hl_lines="2"
+    def build_client(pool_size: int):
+        return pool_size
+    ```
+    """
+    assert {"build_client", "pool_size"}.issubset(set(extract_entities(mkdocs_doc)))
+    assert extract_code_and_numeric_tokens(mkdocs_doc) != extract_code_and_numeric_tokens(
+        mkdocs_doc.replace("pool_size: int", "pool_size: str")
+    )
+
+    nested_doc = """
+    ````markdown
+    ```python
+    class OuterExample:
+        nested_flag: bool = True
+    ```
+    ````
+    """
+    nested_tokens = extract_code_and_numeric_tokens(nested_doc)
+    assert any("OuterExample" in tok and "nested_flag" in tok for tok in nested_tokens)
+    assert nested_tokens != extract_code_and_numeric_tokens(
+        nested_doc.replace("nested_flag: bool = True", "nested_flag: bool = False")
     )

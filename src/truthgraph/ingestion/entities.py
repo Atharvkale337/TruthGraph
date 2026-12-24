@@ -4,7 +4,7 @@ import ast
 import re
 import textwrap
 
-_FENCED_BLOCK_RE = re.compile(r"```([A-Za-z0-9_+-]*)\n(.*?)```", re.DOTALL)
+_FENCE_OPEN_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 _INLINE_CODE_RE = re.compile(r"`([^`\n]+)`")
 
 _DECORATOR_RE = re.compile(r"(?<![\w.])@[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
@@ -12,7 +12,10 @@ _CLI_FLAG_RE = re.compile(r"(?<![\w-])--[A-Za-z][A-Za-z0-9_-]*")
 _VERSION_RE = re.compile(
     r"(?<![A-Za-z0-9_.])v?\d+\.\d+(?:\.\d+)?(?:[-+][A-Za-z0-9.]+)?(?![A-Za-z0-9_])"
 )
-_NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])\d+(?:\.\d+)?(?![A-Za-z0-9_])")
+_NUMBER_RE = re.compile(
+    r"(?<![A-Za-z0-9_-])-\d+(?:\.\d+)?[A-Za-z]*(?![A-Za-z0-9_])"
+    r"|(?<![A-Za-z0-9_])\d+(?:\.\d+)?[A-Za-z]*(?![A-Za-z0-9_])"
+)
 _SNAKE_CASE_RE = re.compile(r"(?<![\w.])([A-Za-z][a-z0-9]*(?:_[A-Za-z0-9]+)+)(?![\w])")
 _CAMEL_CASE_RE = re.compile(r"(?<![\w.])([A-Z][a-z0-9]*[A-Z][A-Za-z0-9]*)(?![\w])")
 _ALL_CAPS_RE = re.compile(r"(?<![\w.])([A-Z][A-Z0-9_]{1,})(?![\w])")
@@ -214,6 +217,51 @@ def _extract_inline_code_identifiers(span: str, seen: dict[str, None]) -> None:
             _add_unique(seen, token)
 
 
+def _extract_fenced_blocks(text: str) -> tuple[list[tuple[str, str]], str]:
+    """Extract fenced code blocks using CommonMark-style char/length matching.
+
+    Supports backtick and tilde fences, 4+ backtick fences wrapping nested triple
+    backticks, and info strings with extra attributes (e.g. `python title="ex.py"`).
+    """
+    blocks: list[tuple[str, str]] = []
+    outside_lines: list[str] = []
+    fence_lines: list[str] = []
+    fence_char: str | None = None
+    fence_len = 0
+    fence_lang = ""
+
+    for line in text.splitlines():
+        if fence_char is not None:
+            if re.match(rf"^\s*{re.escape(fence_char)}{{{fence_len},}}\s*$", line):
+                blocks.append((fence_lang, "\n".join(fence_lines)))
+                fence_lines.clear()
+                fence_char = None
+                fence_len = 0
+                fence_lang = ""
+            else:
+                fence_lines.append(line)
+            continue
+
+        fence_match = _FENCE_OPEN_RE.match(line)
+        if fence_match:
+            marker = fence_match.group(1)
+            info = fence_match.group(2)
+            # Per CommonMark, backtick fence info strings cannot contain backticks.
+            if marker[0] != "`" or "`" not in info:
+                fence_char = marker[0]
+                fence_len = len(marker)
+                info_stripped = info.strip()
+                fence_lang = info_stripped.split(None, 1)[0].lower() if info_stripped else ""
+                continue
+
+        outside_lines.append(line)
+
+    if fence_char is not None:
+        blocks.append((fence_lang, "\n".join(fence_lines)))
+
+    return blocks, "\n".join(outside_lines)
+
+
 def extract_entities(text: str) -> list[str]:
     """Deterministically extract code symbols, flags, versions, and entity phrases.
 
@@ -221,11 +269,7 @@ def extract_entities(text: str) -> list[str]:
     """
     seen: dict[str, None] = {}
 
-    fenced_blocks: list[tuple[str, str]] = []
-    for match in _FENCED_BLOCK_RE.finditer(text):
-        fenced_blocks.append((match.group(1).lower(), match.group(2)))
-
-    text_without_fences = _FENCED_BLOCK_RE.sub(" ", text)
+    fenced_blocks, text_without_fences = _extract_fenced_blocks(text)
 
     # 1. Explicit code-syntax tokens across prose + fenced blocks
     for match in _DECORATOR_RE.finditer(text):
@@ -282,12 +326,11 @@ def extract_code_and_numeric_tokens(text: str) -> set[str]:
     """
     tokens: set[str] = set()
 
-    for match in _FENCED_BLOCK_RE.finditer(text):
-        normalized_block = re.sub(r"\s+", " ", match.group(2)).strip()
+    fenced_blocks, text_no_fences = _extract_fenced_blocks(text)
+    for _, block in fenced_blocks:
+        normalized_block = re.sub(r"\s+", " ", block).strip()
         if normalized_block:
             tokens.add(f"code:{normalized_block}")
-
-    text_no_fences = _FENCED_BLOCK_RE.sub(" ", text)
 
     for match in _INLINE_CODE_RE.finditer(text_no_fences):
         normalized_span = re.sub(r"\s+", " ", match.group(1)).strip()
