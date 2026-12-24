@@ -24,13 +24,17 @@ _RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 _DEFAULT_ALLOWED_AUTH_HOSTS = frozenset(
     {"api.github.com", "github.com", "raw.githubusercontent.com"}
 )
+_LOCAL_HTTP_HOSTS = frozenset({"localhost", "127.0.0.1"})
 
 
 def _normalize_repo_path(path: str) -> str:
     cleaned = path.replace("\\", "/").strip()
     while cleaned.startswith("./"):
         cleaned = cleaned[2:]
-    return cleaned.strip("/")
+    normalized = cleaned.strip("/")
+    if any(segment == ".." for segment in normalized.split("/")):
+        raise ValueError(f"Repository path must not contain '..' segments, got: {path!r}")
+    return normalized
 
 
 def _clean_heading_text(raw: str) -> str:
@@ -211,11 +215,19 @@ class GitHubDocsConnector:
         self.max_retries = max_retries
         self.backoff_base = backoff_base
         self.api_base_url = api_base_url.rstrip("/")
+        parsed_api = urlparse(self.api_base_url)
+        api_host = parsed_api.hostname
+        is_https = parsed_api.scheme == "https" and bool(api_host)
+        is_local_http = parsed_api.scheme == "http" and api_host in _LOCAL_HTTP_HOSTS
+        if not (is_https or is_local_http):
+            raise ValueError(
+                "api_base_url must use https (or http on localhost/127.0.0.1), "
+                f"got: {api_base_url!r}"
+            )
         self._sleep = sleep_fn
         self._owns_client = client is None
         self._client = client or httpx.Client(timeout=timeout)
-        api_host = urlparse(self.api_base_url).hostname
-        self._allowed_auth_hosts = _DEFAULT_ALLOWED_AUTH_HOSTS | ({api_host} if api_host else set())
+        self._allowed_auth_hosts = _DEFAULT_ALLOWED_AUTH_HOSTS | ({api_host} if is_https else set())
 
     def __repr__(self) -> str:
         return (
@@ -233,14 +245,26 @@ class GitHubDocsConnector:
         if self._owns_client:
             self._client.close()
 
+    def _is_trusted_https_url(self, url: str) -> bool:
+        parsed = urlparse(url)
+        return parsed.scheme == "https" and parsed.hostname in self._allowed_auth_hosts
+
+    def _validate_trusted_url(self, url: str) -> str:
+        if not self._is_trusted_https_url(url):
+            parsed = urlparse(url)
+            raise ValueError(
+                "Refusing untrusted or non-HTTPS URL "
+                f"(scheme={parsed.scheme!r}, host={parsed.hostname!r})"
+            )
+        return url
+
     def _headers(self, url: str) -> dict[str, str]:
         headers = {
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
             "User-Agent": "truthgraph/0.1",
         }
-        host = urlparse(url).hostname
-        if self._token and host in self._allowed_auth_hosts:
+        if self._token and self._is_trusted_https_url(url):
             headers["Authorization"] = f"Bearer {self._token}"
         return headers
 
@@ -281,25 +305,36 @@ class GitHubDocsConnector:
         raise RuntimeError(f"Exhausted retries fetching {url}")
 
     def _get_paginated(
-        self, url: str, params: dict[str, Any] | None = None
+        self,
+        url: str,
+        params: dict[str, Any] | None = None,
+        *,
+        max_pages: int = 50,
     ) -> list[dict[str, Any]]:
+        if max_pages < 1:
+            raise ValueError(f"max_pages must be >= 1, got: {max_pages}")
         results: list[dict[str, Any]] = []
         next_url: str | None = url
         next_params = params
+        pages_fetched = 0
         while next_url is not None:
+            if pages_fetched >= max_pages:
+                raise ValueError(f"Pagination exceeded max_pages={max_pages}")
             response = self._get_with_retry(next_url, params=next_params)
+            pages_fetched += 1
             payload = response.json()
             if not isinstance(payload, list):
                 raise ValueError(f"Expected list response from {next_url}")
             results.extend(payload)
-            next_url = _extract_next_link(response.headers.get("Link"))
+            candidate_next = _extract_next_link(response.headers.get("Link"))
+            next_url = self._validate_trusted_url(candidate_next) if candidate_next else None
             next_params = None
         return results
 
-    def list_releases(self, per_page: int = 30) -> list[dict[str, Any]]:
-        """List repository releases across all Link-header pages."""
+    def list_releases(self, per_page: int = 30, *, max_pages: int = 50) -> list[dict[str, Any]]:
+        """List repository releases across Link-header pages up to max_pages."""
         url = f"{self.api_base_url}/repos/{self.repo}/releases"
-        return self._get_paginated(url, params={"per_page": per_page})
+        return self._get_paginated(url, params={"per_page": per_page}, max_pages=max_pages)
 
     def _fetch_markdown_file(self, path: str, ref: str) -> str:
         encoded_path = quote(path, safe="/")
@@ -312,6 +347,9 @@ class GitHubDocsConnector:
             return decoded.decode("utf-8", errors="replace")
         download_url = data.get("download_url")
         if download_url:
+            if not isinstance(download_url, str):
+                raise ValueError(f"Invalid download_url for {path!r}")
+            self._validate_trusted_url(download_url)
             return self._get_with_retry(download_url).text
         raise ValueError(
             f"GitHub content response for {path!r} had neither base64 nor download_url"

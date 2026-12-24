@@ -294,3 +294,135 @@ def test_github_docs_connector_pagination_and_retry_backoff():
 def test_github_docs_connector_rejects_dot_segments(bad_repo: str) -> None:
     with pytest.raises(ValueError, match="owner/name"):
         GitHubDocsConnector(repo=bad_repo)
+
+
+@pytest.mark.parametrize(
+    "bad_docs_path",
+    ["../secret", "docs/../secret", "./../secret", "docs\\..\\secret", ".."],
+)
+def test_github_docs_connector_rejects_docs_path_traversal(bad_docs_path: str) -> None:
+    with pytest.raises(ValueError, match=r"\.\."):
+        GitHubDocsConnector(repo="owner/repo", docs_path=bad_docs_path)
+    with pytest.raises(ValueError, match=r"\.\."):
+        split_markdown_sections(bad_docs_path, "# Title\n\nBody\n", "https://example.com/doc.md")
+
+
+def test_github_docs_connector_omits_auth_over_http_and_validates_api_base_url() -> None:
+    with pytest.raises(ValueError, match="https"):
+        GitHubDocsConnector(repo="owner/repo", api_base_url="http://example.com")
+
+    seen_auth: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_auth.append(request.headers.get("authorization"))
+        return httpx.Response(200, json=[{"tag_name": "v1.0.0"}])
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    connector = GitHubDocsConnector(
+        repo="owner/repo",
+        token="ghp_never_send_plaintext",
+        api_base_url="http://localhost:8000",
+        client=client,
+    )
+    assert "Authorization" not in connector._headers("http://api.github.com/repos/owner/repo")
+    assert "Authorization" not in connector._headers("https://localhost:8000/repos/owner/repo")
+    assert connector.list_releases() == [{"tag_name": "v1.0.0"}]
+    assert seen_auth == [None]
+    client.close()
+
+
+@pytest.mark.parametrize(
+    "bad_next_url",
+    [
+        "https://evil.example/repos/owner/repo/releases?page=2",
+        "http://api.github.com/repos/owner/repo/releases?page=2",
+    ],
+)
+def test_github_docs_connector_rejects_untrusted_or_http_next_link(bad_next_url: str) -> None:
+    seen_urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_urls.append(str(request.url))
+        return httpx.Response(
+            200,
+            headers={"Link": f'<{bad_next_url}>; rel="next"'},
+            json=[{"tag_name": "v1.0.0"}],
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    connector = GitHubDocsConnector(repo="owner/repo", token="ghp_secret", client=client)
+    with pytest.raises(ValueError, match="untrusted or non-HTTPS"):
+        connector.list_releases()
+    assert len(seen_urls) == 1
+    client.close()
+
+
+@pytest.mark.parametrize(
+    "bad_download_url",
+    [
+        "https://evil.example/owner/repo/v1.0.0/docs/a.md",
+        "http://raw.githubusercontent.com/owner/repo/v1.0.0/docs/a.md",
+    ],
+)
+def test_github_docs_connector_rejects_untrusted_or_http_download_url(
+    bad_download_url: str,
+) -> None:
+    seen_urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_urls.append(str(request.url))
+        if request.url.path == "/repos/owner/repo/releases/tags/v1.0.0":
+            return httpx.Response(
+                200,
+                json={"tag_name": "v1.0.0", "published_at": "2024-01-01T00:00:00Z"},
+            )
+        if request.url.path == "/repos/owner/repo/git/trees/v1.0.0":
+            return httpx.Response(
+                200,
+                json={"truncated": False, "tree": [{"path": "docs/a.md", "type": "blob"}]},
+            )
+        if request.url.path == "/repos/owner/repo/contents/docs/a.md":
+            return httpx.Response(
+                200,
+                json={"encoding": "none", "content": "", "download_url": bad_download_url},
+            )
+        return httpx.Response(404)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    connector = GitHubDocsConnector(repo="owner/repo", token="ghp_secret", client=client)
+    with pytest.raises(ValueError, match="untrusted or non-HTTPS"):
+        connector.fetch_snapshot("v1.0.0")
+    assert all(bad_download_url != url for url in seen_urls)
+    client.close()
+
+
+def test_github_docs_connector_enforces_max_pages_cap() -> None:
+    requests_made = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal requests_made
+        requests_made += 1
+        next_page = requests_made + 1
+        return httpx.Response(
+            200,
+            headers={
+                "Link": (
+                    f"<https://api.github.com/repos/owner/repo/releases"
+                    f'?page={next_page}>; rel="next"'
+                )
+            },
+            json=[{"tag_name": f"v{requests_made}"}],
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    connector = GitHubDocsConnector(repo="owner/repo", client=client)
+
+    with pytest.raises(ValueError, match="max_pages=50"):
+        connector.list_releases()
+    assert requests_made == 50
+
+    requests_made = 0
+    with pytest.raises(ValueError, match="max_pages=2"):
+        connector.list_releases(max_pages=2)
+    assert requests_made == 2
+    client.close()

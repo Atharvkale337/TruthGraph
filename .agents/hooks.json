@@ -1,0 +1,12 @@
+{
+  "security-post-change-gate": {
+    "enabled": true,
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./scripts/security_gate.py --hook-stop",
+        "timeout": 20
+      }
+    ]
+  }
+}
