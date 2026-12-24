@@ -513,9 +513,96 @@ def test_mid_transaction_failure_rolls_back_snapshot_and_preserves_current():
         lock.release(source.external_key)
 
 
-def test_postgres_dialect_advisory_lock_and_tsv_compilation():
-    executed_sql: list[tuple[str, dict[str, Any]]] = []
+def test_mid_transaction_db_failure_rolls_back_swapped_sections():
+    engine = _make_sqlite_engine()
+    t0 = datetime(2026, 1, 10, 12, 0, tzinfo=UTC)
+    t1 = datetime(2026, 2, 10, 12, 0, tzinfo=UTC)
+    p1 = SnapshotPayload(
+        external_key="pydantic/pydantic",
+        version_id="v2.10.0",
+        published_at=t0,
+        sections=[_make_section("docs/a.md#a", "A", "Original content v1.")],
+    )
+    p2 = SnapshotPayload(
+        external_key="pydantic/pydantic",
+        version_id="v2.11.0",
+        published_at=t1,
+        sections=[_make_section("docs/a.md#a", "A", "Updated content v2.")],
+    )
+    connector = StubConnector({"v2.10.0": p1, "v2.11.0": p2})
 
+    with Session(engine) as session:
+        source = _make_source(session)
+        lock = InProcessLockProvider()
+
+        r1 = sync_source(
+            session, source, connector, HashFakeEmbeddingProvider(), "v2.10.0", lock_provider=lock
+        )
+        assert r1.status == "synced"
+        original_synced_at = session.get(Source, source.id).last_synced_at
+        observed_in_tx: dict[str, Any] = {}
+
+        def _fail_on_section_diff_flush(
+            sess: Session, _flush_context: Any, _instances: Any
+        ) -> None:
+            if any(isinstance(obj, SectionDiff) for obj in sess.new):
+                # Prove DB writes already occurred inside the open transaction before failing.
+                with sess.no_autoflush:
+                    observed_in_tx["snapshot_count"] = len(sess.scalars(select(Snapshot)).all())
+                    observed_in_tx["old_current"] = sess.scalars(
+                        select(Section.is_current).where(Section.snapshot_id == r1.snapshot_id)
+                    ).one()
+                    observed_in_tx["new_section_count"] = len(
+                        sess.scalars(
+                            select(Section).where(Section.snapshot_id != r1.snapshot_id)
+                        ).all()
+                    )
+                raise RuntimeError("diff flush boom")
+
+        event.listen(session, "before_flush", _fail_on_section_diff_flush)
+        try:
+            r2 = sync_source(
+                session,
+                source,
+                connector,
+                HashFakeEmbeddingProvider(),
+                "v2.11.0",
+                lock_provider=lock,
+            )
+        finally:
+            event.remove(session, "before_flush", _fail_on_section_diff_flush)
+
+        assert r2 == SyncResult(snapshot_id=None, status="failed", diffs_created=0)
+        assert observed_in_tx == {
+            "snapshot_count": 2,
+            "old_current": False,
+            "new_section_count": 1,
+        }
+        assert lock.try_acquire(source.external_key) is True
+        lock.release(source.external_key)
+
+    # Verify committed state from a fresh session: zero partial v2 rows, v1 remains current.
+    with Session(engine) as verify_session:
+        snapshots = verify_session.scalars(select(Snapshot)).all()
+        assert len(snapshots) == 1
+        assert snapshots[0].id == r1.snapshot_id
+
+        sections = verify_session.scalars(select(Section)).all()
+        assert len(sections) == 1
+        assert sections[0].snapshot_id == r1.snapshot_id
+        assert sections[0].is_current is True
+        assert sections[0].valid_until is None
+        assert verify_session.scalars(select(SectionDiff)).all() == []
+        assert verify_session.get(Source, source.id).last_synced_at == original_synced_at
+
+        failed_runs = verify_session.scalars(
+            select(SyncRun).where(SyncRun.status == "failed")
+        ).all()
+        assert len(failed_runs) == 1
+        assert "diff flush boom" in (failed_runs[0].error_message or "")
+
+
+def test_postgres_dialect_advisory_lock_and_tsv_compilation(caplog):
     class FakeResult:
         def __init__(self, value: Any) -> None:
             self._value = value
@@ -523,70 +610,282 @@ def test_postgres_dialect_advisory_lock_and_tsv_compilation():
         def scalar(self) -> Any:
             return self._value
 
+    class FakeScalarResult:
+        def __init__(self, values: list[Any]) -> None:
+            self._values = values
+
+        def first(self) -> Any:
+            return self._values[0] if self._values else None
+
+        def all(self) -> list[Any]:
+            return list(self._values)
+
     class FakeDialect:
         name = "postgresql"
 
-    class FakeBind:
-        dialect = FakeDialect()
-
-    class FakePgSession:
-        def __init__(self, lock_acquired: bool) -> None:
+    class FakePgConnection:
+        def __init__(
+            self,
+            *,
+            lock_acquired: bool,
+            unlock_result: bool = True,
+            unlock_error: Exception | None = None,
+        ) -> None:
+            self.dialect = FakeDialect()
             self.lock_acquired = lock_acquired
-            self.rollbacks = 0
+            self.unlock_result = unlock_result
+            self.unlock_error = unlock_error
+            self.execution_opts: list[dict[str, Any]] = []
+            self.calls: list[tuple[str, dict[str, Any]]] = []
+            self.closed = False
 
-        def get_bind(self) -> FakeBind:
-            return FakeBind()
+        def execution_options(self, **kwargs: Any) -> FakePgConnection:
+            self.execution_opts.append(kwargs)
+            return self
 
         def execute(self, stmt: Any, params: dict[str, Any] | None = None) -> FakeResult:
+            assert not self.closed
             sql = str(stmt)
-            executed_sql.append((sql, dict(params or {})))
+            self.calls.append((sql, dict(params or {})))
             if "pg_try_advisory_lock" in sql:
                 return FakeResult(self.lock_acquired)
             if "pg_advisory_unlock" in sql:
-                return FakeResult(True)
-            raise AssertionError(f"Unexpected SQL: {sql}")
+                if self.unlock_error is not None:
+                    raise self.unlock_error
+                return FakeResult(self.unlock_result)
+            raise AssertionError(f"Unexpected SQL on lock connection: {sql}")
 
-        def in_transaction(self) -> bool:
-            return True
+        def close(self) -> None:
+            self.closed = True
 
-        def rollback(self) -> None:
-            self.rollbacks += 1
+    class FakePgEngine:
+        def __init__(
+            self,
+            *,
+            lock_acquired: bool,
+            unlock_result: bool = True,
+            unlock_error: Exception | None = None,
+        ) -> None:
+            self.dialect = FakeDialect()
+            self._lock_acquired = lock_acquired
+            self._unlock_result = unlock_result
+            self._unlock_error = unlock_error
+            self.checked_out: list[FakePgConnection] = []
 
-        def add(self, _obj: Any) -> None:
-            pass
+        def connect(self) -> FakePgConnection:
+            conn = FakePgConnection(
+                lock_acquired=self._lock_acquired,
+                unlock_result=self._unlock_result,
+                unlock_error=self._unlock_error,
+            )
+            self.checked_out.append(conn)
+            return conn
+
+    class FakePgSession:
+        def __init__(
+            self,
+            bind: FakePgEngine | FakePgConnection,
+            *,
+            existing_snapshot_id: uuid.UUID | None = None,
+        ) -> None:
+            self._bind = bind
+            self._existing_snapshot_id = existing_snapshot_id
+            self._pending: list[Any] = []
+            self.pool_generation = 0
+            self.commits = 0
+            self.rollbacks = 0
+            self.writes: list[Any] = []
+
+        def get_bind(self) -> FakePgEngine | FakePgConnection:
+            return self._bind
+
+        def scalars(self, stmt: Any) -> FakeScalarResult:
+            sql = str(stmt)
+            if "FROM snapshots" in sql:
+                if self._existing_snapshot_id is not None:
+                    return FakeScalarResult([self._existing_snapshot_id])
+                return FakeScalarResult([])
+            if "FROM sections" in sql:
+                return FakeScalarResult([])
+            raise AssertionError(f"Unexpected scalars SQL: {sql}")
+
+        def execute(self, stmt: Any, params: dict[str, Any] | None = None) -> FakeResult:
+            sql = str(stmt)
+            # Lock SQL must never run on the session connection (pooling leak bug).
+            assert "pg_try_advisory_lock" not in sql
+            assert "pg_advisory_unlock" not in sql
+            self.writes.append((self.pool_generation, sql, dict(params or {})))
+            return FakeResult(None)
+
+        def add(self, obj: Any) -> None:
+            self._pending.append(obj)
+            self.writes.append((self.pool_generation, type(obj).__name__, obj))
+
+        def add_all(self, objs: list[Any]) -> None:
+            for obj in objs:
+                self.add(obj)
+
+        def flush(self) -> None:
+            for obj in self._pending:
+                if hasattr(obj, "id") and getattr(obj, "id", None) is None:
+                    obj.id = uuid.uuid4()
+            self._pending.clear()
+
+        def get(self, _model: Any, _pk: Any) -> None:
+            return None
 
         def commit(self) -> None:
-            pass
+            self.flush()
+            self.commits += 1
+            self.pool_generation += 1
 
-    # Contended Postgres advisory lock -> locked_skipped and no unlock.
-    pg_session_locked = FakePgSession(lock_acquired=False)
+        def rollback(self) -> None:
+            self._pending.clear()
+            self.rollbacks += 1
+            self.pool_generation += 1
+
     source = Source(
         id=uuid.uuid4(),
         connector_type="github_docs",
         external_key="fastapi/fastapi",
         display_name="FastAPI",
     )
-    connector = StubConnector(RuntimeError("should not run"))
-    res = sync_source(pg_session_locked, source, connector, HashFakeEmbeddingProvider())  # type: ignore[arg-type]
-    assert res == SyncResult(snapshot_id=None, status="locked_skipped", diffs_created=0)
-    assert any("pg_try_advisory_lock(hashtext(:key))" in sql for sql, _ in executed_sql)
-    assert not any("pg_advisory_unlock" in sql for sql, _ in executed_sql)
-    assert executed_sql[0][1] == {"key": "fastapi/fastapi"}
+    payload = SnapshotPayload(
+        external_key="fastapi/fastapi",
+        version_id="0.115.0",
+        published_at=datetime(2026, 2, 1, 12, 0, tzinfo=UTC),
+        sections=[_make_section("docs/a.md#a", "A", "FastAPI docs.")],
+    )
+    ok_connector = StubConnector({None: payload, "0.115.0": payload})
+    fail_connector = StubConnector(RuntimeError("should not run"))
 
-    # Acquired Postgres advisory lock releases in finally even when connector fails.
-    executed_sql.clear()
-    pg_session_acquired = FakePgSession(lock_acquired=True)
-    res_fail = sync_source(
-        pg_session_acquired,  # type: ignore[arg-type]
+    # 1. Contended Postgres advisory lock -> locked_skipped, no unlock, conn closed.
+    locked_engine = FakePgEngine(lock_acquired=False)
+    locked_session = FakePgSession(locked_engine)
+    res_locked = sync_source(
+        locked_session,  # type: ignore[arg-type]
         source,
-        connector,
+        fail_connector,
+        HashFakeEmbeddingProvider(),
+    )
+    assert res_locked == SyncResult(snapshot_id=None, status="locked_skipped", diffs_created=0)
+    assert len(locked_engine.checked_out) == 1
+    locked_conn = locked_engine.checked_out[0]
+    assert locked_conn.execution_opts == [{"isolation_level": "AUTOCOMMIT"}]
+    assert locked_conn.calls == [
+        ("SELECT pg_try_advisory_lock(hashtext(:key))", {"key": "fastapi/fastapi"})
+    ]
+    assert locked_conn.closed is True
+    assert locked_session.writes == []
+
+    # 2. already_exists -> acquire and unlock run on exact same pinned conn and close it.
+    existing_id = uuid.uuid4()
+    exists_engine = FakePgEngine(lock_acquired=True)
+    exists_session = FakePgSession(exists_engine, existing_snapshot_id=existing_id)
+    res_exists = sync_source(
+        exists_session,  # type: ignore[arg-type]
+        source,
+        ok_connector,
+        HashFakeEmbeddingProvider(),
+        "0.115.0",
+    )
+    assert res_exists == SyncResult(
+        snapshot_id=existing_id, status="already_exists", diffs_created=0
+    )
+    assert len(exists_engine.checked_out) == 1
+    exists_conn = exists_engine.checked_out[0]
+    assert exists_conn.execution_opts == [{"isolation_level": "AUTOCOMMIT"}]
+    assert exists_conn.calls == [
+        ("SELECT pg_try_advisory_lock(hashtext(:key))", {"key": "fastapi/fastapi"}),
+        ("SELECT pg_advisory_unlock(hashtext(:key))", {"key": "fastapi/fastapi"}),
+    ]
+    assert exists_conn.closed is True
+    assert exists_session.writes == []
+
+    # 3. synced -> commit bumps pool generation, unlock still uses exact same pinned conn.
+    synced_engine = FakePgEngine(lock_acquired=True)
+    synced_session = FakePgSession(synced_engine)
+    res_synced = sync_source(
+        synced_session,  # type: ignore[arg-type]
+        source,
+        ok_connector,
+        HashFakeEmbeddingProvider(),
+    )
+    assert res_synced.status == "synced"
+    assert res_synced.snapshot_id is not None
+    assert synced_session.commits == 1
+    assert synced_session.pool_generation == 1
+    assert len(synced_engine.checked_out) == 1
+    synced_conn = synced_engine.checked_out[0]
+    assert synced_conn.execution_opts == [{"isolation_level": "AUTOCOMMIT"}]
+    assert synced_conn.calls == [
+        ("SELECT pg_try_advisory_lock(hashtext(:key))", {"key": "fastapi/fastapi"}),
+        ("SELECT pg_advisory_unlock(hashtext(:key))", {"key": "fastapi/fastapi"}),
+    ]
+    assert synced_conn.closed is True
+
+    # 4. failed -> rollback + failed SyncRun commit bump pool generation, same pinned conn unlocks.
+    fail_engine = FakePgEngine(lock_acquired=True)
+    fail_session = FakePgSession(fail_engine)
+    res_fail = sync_source(
+        fail_session,  # type: ignore[arg-type]
+        source,
+        fail_connector,
         HashFakeEmbeddingProvider(),
     )
     assert res_fail == SyncResult(snapshot_id=None, status="failed", diffs_created=0)
-    assert [sql for sql, _ in executed_sql] == [
-        "SELECT pg_try_advisory_lock(hashtext(:key))",
-        "SELECT pg_advisory_unlock(hashtext(:key))",
+    assert fail_session.rollbacks == 1
+    assert fail_session.commits == 1
+    assert fail_session.pool_generation == 2
+    assert len(fail_engine.checked_out) == 1
+    fail_conn = fail_engine.checked_out[0]
+    assert fail_conn.calls == [
+        ("SELECT pg_try_advisory_lock(hashtext(:key))", {"key": "fastapi/fastapi"}),
+        ("SELECT pg_advisory_unlock(hashtext(:key))", {"key": "fastapi/fastapi"}),
     ]
+    assert fail_conn.closed is True
+
+    # 5. False/raising unlock logs warning/exception, closes conn, preserves SyncResult.
+    false_unlock_engine = FakePgEngine(lock_acquired=True, unlock_result=False)
+    with caplog.at_level("WARNING", logger="truthgraph.ingestion.service"):
+        res_false_unlock = sync_source(
+            FakePgSession(false_unlock_engine),  # type: ignore[arg-type]
+            source,
+            ok_connector,
+            HashFakeEmbeddingProvider(),
+        )
+    assert res_false_unlock.status == "synced"
+    assert false_unlock_engine.checked_out[0].closed is True
+    assert "pg_advisory_unlock returned false" in caplog.text
+
+    err_unlock_engine = FakePgEngine(lock_acquired=True, unlock_error=RuntimeError("unlock failed"))
+    caplog.clear()
+    with caplog.at_level("ERROR", logger="truthgraph.ingestion.service"):
+        res_err_unlock = sync_source(
+            FakePgSession(err_unlock_engine),  # type: ignore[arg-type]
+            source,
+            ok_connector,
+            HashFakeEmbeddingProvider(),
+        )
+    assert res_err_unlock.status == "synced"
+    assert err_unlock_engine.checked_out[0].closed is True
+    assert "Failed to release PostgreSQL advisory lock" in caplog.text
+
+    # 6. Pre-bound Connection bind is reused directly and never closed by sync_source.
+    direct_conn = FakePgConnection(lock_acquired=True)
+    direct_session = FakePgSession(direct_conn)
+    res_direct = sync_source(
+        direct_session,  # type: ignore[arg-type]
+        source,
+        ok_connector,
+        HashFakeEmbeddingProvider(),
+    )
+    assert res_direct.status == "synced"
+    assert direct_conn.calls == [
+        ("SELECT pg_try_advisory_lock(hashtext(:key))", {"key": "fastapi/fastapi"}),
+        ("SELECT pg_advisory_unlock(hashtext(:key))", {"key": "fastapi/fastapi"}),
+    ]
+    assert direct_conn.closed is False
 
     # PostgreSQL TSV builder compiles to to_tsvector('english', ...).
     tsv_expr = _build_tsv_value("postgresql", "Intro", "FastAPI uses Pydantic.")

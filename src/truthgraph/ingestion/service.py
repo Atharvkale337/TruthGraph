@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import threading
 import time
 import uuid
@@ -8,6 +9,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal, Protocol
 
 from sqlalchemy import func, select, text, update
+from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.orm import Session
 
 from truthgraph.connectors.base import NormalizedSection, SourceConnector
@@ -19,6 +21,8 @@ from truthgraph.ingestion.diff_engine import (
 )
 from truthgraph.ingestion.entities import extract_entities
 from truthgraph.ml.embeddings import EmbeddingProvider
+
+logger = logging.getLogger(__name__)
 
 SyncStatus = Literal["synced", "already_exists", "locked_skipped", "failed"]
 
@@ -67,35 +71,84 @@ DEFAULT_LOCK_PROVIDER = InProcessLockProvider()
 
 
 class _PostgresAdvisoryLock:
-    """Session-level PostgreSQL advisory lock keyed by hashtext(external_key)."""
+    """Session-level PostgreSQL advisory lock pinned to one backend connection."""
 
-    def __init__(self, session: Session) -> None:
-        self._session = session
+    def __init__(self, bind: Engine | Connection) -> None:
+        self._bind = bind
+        self._conn: Connection | None = None
+        self._owns_conn = False
 
     def try_acquire(self, key: str) -> bool:
-        acquired = self._session.execute(
-            text("SELECT pg_try_advisory_lock(hashtext(:key))"),
-            {"key": key},
-        ).scalar()
-        return bool(acquired)
+        connect = getattr(self._bind, "connect", None)
+        if callable(connect):
+            raw_conn = connect()
+            owns_conn = True
+            try:
+                conn = raw_conn.execution_options(isolation_level="AUTOCOMMIT")
+            except Exception:
+                raw_conn.close()
+                raise
+        else:
+            conn = self._bind
+            owns_conn = False
+
+        try:
+            acquired = bool(
+                conn.execute(
+                    text("SELECT pg_try_advisory_lock(hashtext(:key))"),
+                    {"key": key},
+                ).scalar()
+            )
+        except Exception:
+            if owns_conn:
+                conn.close()
+            raise
+
+        if not acquired:
+            if owns_conn:
+                conn.close()
+            return False
+
+        self._conn = conn
+        self._owns_conn = owns_conn
+        return True
 
     def release(self, key: str) -> None:
-        # Roll back any aborted/open read-only transaction before unlocking on Postgres.
-        if self._session.in_transaction():
-            self._session.rollback()
-        self._session.execute(
-            text("SELECT pg_advisory_unlock(hashtext(:key))"),
-            {"key": key},
-        )
-        if self._session.in_transaction():
-            self._session.rollback()
+        conn = self._conn
+        owns_conn = self._owns_conn
+        self._conn = None
+        self._owns_conn = False
+        if conn is None:
+            return
+        try:
+            unlocked = bool(
+                conn.execute(
+                    text("SELECT pg_advisory_unlock(hashtext(:key))"),
+                    {"key": key},
+                ).scalar()
+            )
+            if not unlocked:
+                logger.warning("pg_advisory_unlock returned false for key=%s", key)
+        except Exception:
+            logger.exception("Failed to release PostgreSQL advisory lock for key=%s", key)
+        finally:
+            if owns_conn:
+                try:
+                    conn.close()
+                except Exception:
+                    logger.exception(
+                        "Failed to close PostgreSQL advisory lock connection for key=%s", key
+                    )
 
 
-def _resolve_lock_provider(session: Session, lock_provider: LockProvider | None) -> LockProvider:
+def _resolve_lock_provider(
+    bind: Engine | Connection,
+    lock_provider: LockProvider | None,
+) -> LockProvider:
     if lock_provider is not None:
         return lock_provider
-    if session.get_bind().dialect.name == "postgresql":
-        return _PostgresAdvisoryLock(session)
+    if bind.dialect.name == "postgresql":
+        return _PostgresAdvisoryLock(bind)
     return DEFAULT_LOCK_PROVIDER
 
 
@@ -165,8 +218,9 @@ def sync_source(
     # Capture scalar identifiers before any rollback can expire ORM attributes.
     source_id = source.id
     external_key = source.external_key
-    dialect_name = session.get_bind().dialect.name
-    lock = _resolve_lock_provider(session, lock_provider)
+    bind = session.get_bind()
+    dialect_name = bind.dialect.name
+    lock = _resolve_lock_provider(bind, lock_provider)
 
     if not lock.try_acquire(external_key):
         return SyncResult(snapshot_id=None, status="locked_skipped", diffs_created=0)
