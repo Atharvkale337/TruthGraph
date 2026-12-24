@@ -636,11 +636,16 @@ def test_benchmarks_latest_and_degraded_health_and_secret_hygiene(
     assert failed.status_code == 200
     assert failed.json()["status"] == "failed"
     assert failed.json()["impact"] is None
+    assert fake_secret not in failed.text
     assert fake_secret not in caplog.text
 
     health = client.get("/api/health/sync-runs").json()
     assert health["status"] == "degraded"
     assert health["failed_runs"] == 1
+    assert fake_secret not in json.dumps(health)
+    assert health["recent_runs"][0]["error_message"] == (
+        "Pipeline run failed; details redacted from API response"
+    )
 
     # /api/ask with LLMError fails closed without leaking secret
     with sf() as session:
@@ -666,7 +671,55 @@ def test_benchmarks_latest_and_degraded_health_and_secret_hygiene(
                 is_current=True,
             )
         )
+        leaky_ans = Answer(
+            artifact_type="qa",
+            question="Leak test?",
+            temporal_intent="current_state",
+            answer_text="Old answer.",
+            status="needs_review",
+        )
+        session.add(leaky_ans)
+        session.flush()
+        session.add(
+            CandidateRepair(
+                answer_id=leaky_ans.id,
+                snapshot_id=snap.id,
+                candidate_text="Candidate.",
+                failure_reason=f"Repair LLM generation failed (LLMError): boom {fake_secret}",
+                conflicting_section_ids=[],
+            )
+        )
+        session.add(
+            InvalidationEvent(
+                snapshot_id=snap.id,
+                answer_id=leaky_ans.id,
+                trigger_type="supersession_error",
+                reason=(
+                    "Upstream Bearer tok_abc123 ghp_secret999 github_pat_xyz "
+                    "AIzaFakeKey sk-test123 key=mysecret https://user:pass@example.com/repo"
+                ),
+                old_status="verified",
+                new_status="needs_review",
+            )
+        )
         session.commit()
+
+    inbox = client.get("/api/drift-inbox").json()
+    inbox_blob = json.dumps(inbox)
+    for leaked in (
+        fake_secret,
+        "tok_abc123",
+        "ghp_secret999",
+        "github_pat_xyz",
+        "AIzaFakeKey",
+        "sk-test123",
+        "mysecret",
+        "user:pass",
+    ):
+        assert leaked not in inbox_blob
+    assert inbox["items"][0]["candidate_failure_reason"] == (
+        "Repair LLM generation failed (LLMError)"
+    )
 
     ask_fail = client.post("/api/ask", json={"question": "Hello?"})
     assert ask_fail.status_code == 200

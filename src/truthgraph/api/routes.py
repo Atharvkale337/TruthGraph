@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import uuid
 from collections import defaultdict
 from collections.abc import Generator
@@ -70,6 +71,40 @@ _CORE_DRIFT_STATUSES: tuple[str, ...] = (
     AnswerStatus.SUPERSEDED.value,
 )
 _VALID_ANSWER_STATUSES: frozenset[str] = frozenset(s.value for s in AnswerStatus)
+
+_REDACTED_SYNC_ERROR = "Pipeline run failed; details redacted from API response"
+_RAW_EXCEPTION_REASON_RE = re.compile(
+    r"^(Supersession check failed|Repair LLM generation failed|"
+    r"Repair verification failed|Repair embedding failed)\s*\(([^)]+)\):.*$",
+    re.DOTALL,
+)
+_URL_CREDENTIALS_RE = re.compile(r"([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s@]+@")
+_AUTH_SCHEME_RE = re.compile(r"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+")
+_TOKEN_PREFIX_RE = re.compile(
+    r"\b(?:gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+|AIza[0-9A-Za-z_-]+|sk-[A-Za-z0-9_-]+)\b"
+)
+_SECRET_KV_RE = re.compile(
+    r"(?i)\b(api[_-]?key|access[_-]?token|auth[_-]?token|x-goog-api-key|"
+    r"token|secret|password|key)(\s*[=:]\s*)['\"]?[^\s&'\",;]+"
+)
+
+
+def _sanitize_sync_error(error_message: str | None) -> str | None:
+    if not error_message:
+        return None
+    return _REDACTED_SYNC_ERROR
+
+
+def _sanitize_reason(value: str | None) -> str | None:
+    if value is None:
+        return None
+    exc_match = _RAW_EXCEPTION_REASON_RE.match(value)
+    if exc_match is not None:
+        return f"{exc_match.group(1)} ({exc_match.group(2)})"
+    redacted = _URL_CREDENTIALS_RE.sub(r"\1[REDACTED]@", value)
+    redacted = _AUTH_SCHEME_RE.sub(r"\1 [REDACTED]", redacted)
+    redacted = _TOKEN_PREFIX_RE.sub("[REDACTED]", redacted)
+    return _SECRET_KV_RE.sub(r"\1\2[REDACTED]", redacted)
 
 
 def get_deps(request: Request) -> AppDependencies:
@@ -244,7 +279,7 @@ def serialize_draft_result(
         as_of_version_id=result.as_of_version_id,
         is_auto_repaired=result.is_auto_repaired,
         answer_id=result.answer_id,
-        error_message=result.error_message,
+        error_message=_sanitize_reason(result.error_message),
         source_versions=sorted(versions),
         claims=claims,
     )
@@ -437,9 +472,11 @@ def query_drift_inbox(
                 repaired_answer_status=child.status if child is not None else None,
                 is_auto_repaired=child.is_auto_repaired if child is not None else False,
                 candidate_text=cand.candidate_text if cand is not None else None,
-                candidate_failure_reason=cand.failure_reason if cand is not None else None,
+                candidate_failure_reason=(
+                    _sanitize_reason(cand.failure_reason) if cand is not None else None
+                ),
                 trigger_type=evt.trigger_type if evt is not None else None,
-                reason=evt.reason if evt is not None else None,
+                reason=_sanitize_reason(evt.reason) if evt is not None else None,
                 snapshot_id=trigger_snapshot_id,
                 snapshot_version=trigger_version,
                 source_id=trigger_source_id,
@@ -770,7 +807,7 @@ def sync_health_endpoint(
             nli_calls=run.nli_calls,
             llm_calls=run.llm_calls,
             duration_ms=run.duration_ms,
-            error_message=run.error_message,
+            error_message=_sanitize_sync_error(run.error_message),
             started_at=run.started_at,
             finished_at=run.finished_at,
         )
