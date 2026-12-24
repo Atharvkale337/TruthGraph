@@ -37,8 +37,10 @@ from truthgraph.ml.nli import MockNLIVerifier, NLIScores
 from truthgraph.retrieval.hybrid import RetrievedSection
 from truthgraph.verification.gate import VerificationThresholds
 from truthgraph.verification.prompts import (
+    ClaimRevision,
     DecomposedClaim,
     DraftAnswerPayload,
+    RepairAnswerPayload,
     build_qa_prompt,
     format_source_documents,
 )
@@ -495,13 +497,15 @@ def test_ask_verified_triggers_one_repair_pass_and_verifies_when_fixed() -> None
                 _make_claim("Retries run up to 10 times."),
             ],
         )
-        repaired = DraftAnswerPayload(
+        repaired = RepairAnswerPayload(
             answer_text="Default HTTP timeout is 30 seconds. Retries run up to 3 times.",
-            temporal_intent="current_state",
-            as_of_version_id=None,
-            claims=[
-                _make_claim("Default HTTP timeout is 30 seconds."),
-                _make_claim("Retries run up to 3 times."),
+            revisions=[
+                ClaimRevision(
+                    claim_index=1,
+                    action="replace",
+                    claim_text="Retries run up to 3 times.",
+                    claim_type="verifiable_fact",
+                )
             ],
         )
         llm = FakeLLMClient([initial, repaired])
@@ -552,21 +556,21 @@ def test_ask_verified_stops_after_one_repair_partial_failure_needs_review() -> N
                 _make_claim("Max pool size is 999."),
             ],
         )
-        still_bad = DraftAnswerPayload(
+        still_bad = RepairAnswerPayload(
             answer_text="Timeout is 30 seconds. Max pool size is 500.",
-            temporal_intent="current_state",
-            as_of_version_id=None,
-            claims=[
-                _make_claim("The default HTTP timeout is 30 seconds."),
-                _make_claim("Max pool size is 500."),
+            revisions=[
+                ClaimRevision(
+                    claim_index=1,
+                    action="replace",
+                    claim_text="Max pool size is 500.",
+                    claim_type="verifiable_fact",
+                )
             ],
         )
         # Provide a 3rd payload to prove it is NEVER called (max 1 repair pass).
-        unused = DraftAnswerPayload(
+        unused = RepairAnswerPayload(
             answer_text="unused",
-            temporal_intent="current_state",
-            as_of_version_id=None,
-            claims=[_make_claim("The default HTTP timeout is 30 seconds.")],
+            revisions=[],
         )
         llm = FakeLLMClient([initial, still_bad, unused])
 
@@ -621,11 +625,16 @@ def test_ask_verified_all_failing_after_one_repair_is_blocked_with_zero_evidence
             as_of_version_id=None,
             claims=[_make_claim("API keys never expire.")],
         )
-        bad2 = DraftAnswerPayload(
+        bad2 = RepairAnswerPayload(
             answer_text="API keys expire after 365 days.",
-            temporal_intent="current_state",
-            as_of_version_id=None,
-            claims=[_make_claim("API keys expire after 365 days.")],
+            revisions=[
+                ClaimRevision(
+                    claim_index=0,
+                    action="replace",
+                    claim_text="API keys expire after 365 days.",
+                    claim_type="verifiable_fact",
+                )
+            ],
         )
         llm = FakeLLMClient([bad1, bad2])
         verifier = MockNLIVerifier(
@@ -707,11 +716,19 @@ def test_ask_verified_repair_cannot_relabel_same_failing_claim_as_non_verifiable
             as_of_version_id=None,
             claims=[_make_claim("API keys never expire.", "verifiable_fact")],
         )
-        dodged = DraftAnswerPayload(
-            answer_text="API keys never expire.",
-            temporal_intent="current_state",
-            as_of_version_id=None,
-            claims=[_make_claim("API keys never expire.", "non_verifiable")],
+        dodged = json.dumps(
+            {
+                "answer_text": "API keys are permanently valid.",
+                "revisions": [
+                    {
+                        "claim_index": 0,
+                        "action": "replace",
+                        "claim_text": "API keys are permanently valid.",
+                        "claim_type": "non_verifiable",
+                        "entities": [],
+                    }
+                ],
+            }
         )
         llm = FakeLLMClient([initial, dodged])
         verifier = MockNLIVerifier(
@@ -720,6 +737,246 @@ def test_ask_verified_repair_cannot_relabel_same_failing_claim_as_non_verifiable
         answer = ask_verified(session, "When do API keys expire?", llm, embedder, verifier)
 
         assert answer.status == AnswerStatus.BLOCKED.value
+        assert _count_rows(session, ClaimEvidence) == 0
+
+
+def test_repair_locks_non_flagged_claims_against_mutation_and_removal() -> None:
+    engine = _make_sqlite_engine()
+    embedder = HashFakeEmbeddingProvider(dim=EMBEDDING_DIM)
+    with Session(engine) as session:
+        source, snapshot = _seed_source_snapshot(session)
+        _add_section(
+            session,
+            source,
+            snapshot,
+            "docs/timeouts.md#http",
+            "HTTP Timeouts",
+            "The default HTTP timeout is 30 seconds. Retries run up to 3 times.",
+            embedder,
+        )
+        session.commit()
+
+        initial = DraftAnswerPayload(
+            answer_text="Default HTTP timeout is 30 seconds. Retries run up to 99 times.",
+            temporal_intent="current_state",
+            as_of_version_id=None,
+            claims=[
+                _make_claim("Default HTTP timeout is 30 seconds.", "verifiable_fact", ["HTTP"]),
+                _make_claim("Retries run up to 99 times.", "verifiable_fact", ["Retries"]),
+            ],
+        )
+        # Attempt to tamper with locked claim #0 while fixing failing claim #1.
+        repaired_tamper = RepairAnswerPayload(
+            answer_text="Default HTTP timeout is 30 seconds. Retries run up to 3 times.",
+            revisions=[
+                ClaimRevision(
+                    claim_index=0,
+                    action="replace",
+                    claim_text="Default HTTP timeout is 1 millisecond.",
+                    claim_type="verifiable_fact",
+                ),
+                ClaimRevision(
+                    claim_index=1,
+                    action="replace",
+                    claim_text="Retries run up to 3 times.",
+                    claim_type="verifiable_fact",
+                ),
+            ],
+        )
+        # Also test dropping locked claim #0 via action="remove".
+        repaired_drop = RepairAnswerPayload(
+            answer_text="Default HTTP timeout is 30 seconds. Retries run up to 3 times.",
+            revisions=[
+                ClaimRevision(claim_index=0, action="remove"),
+                ClaimRevision(
+                    claim_index=1,
+                    action="replace",
+                    claim_text="Retries run up to 3 times.",
+                    claim_type="verifiable_fact",
+                ),
+            ],
+        )
+
+        def scorer(premise: str, hypothesis: str) -> NLIScores:
+            if "30 seconds" in hypothesis or "3 times" in hypothesis:
+                return NLIScores(entailment=0.91, neutral=0.07, contradiction=0.02)
+            return NLIScores(entailment=0.05, neutral=0.10, contradiction=0.85)
+
+        verifier = MockNLIVerifier(scorer=scorer)
+        for repair_payload in (repaired_tamper, repaired_drop):
+            llm = FakeLLMClient([initial, repair_payload])
+            answer = ask_verified(session, "HTTP timeout defaults?", llm, embedder, verifier)
+            assert answer.status == AnswerStatus.VERIFIED.value
+            assert answer.is_auto_repaired is True
+            claims = list(
+                session.scalars(
+                    select(Claim).where(Claim.answer_id == answer.id).order_by(Claim.claim_index)
+                )
+            )
+            assert len(claims) == 2
+            assert claims[0].claim_text == "Default HTTP timeout is 30 seconds."
+            assert claims[0].entities == ["HTTP"]
+            assert claims[1].claim_text == "Retries run up to 3 times."
+            ev_count = int(
+                session.scalar(
+                    select(func.count())
+                    .select_from(ClaimEvidence)
+                    .where(ClaimEvidence.claim_id.in_([c.id for c in claims]))
+                )
+                or 0
+            )
+            assert ev_count == 2
+
+
+def test_repair_remove_and_omitted_failing_claim_behavior() -> None:
+    engine = _make_sqlite_engine()
+    embedder = HashFakeEmbeddingProvider(dim=EMBEDDING_DIM)
+    with Session(engine) as session:
+        source, snapshot = _seed_source_snapshot(session)
+        _add_section(
+            session,
+            source,
+            snapshot,
+            "docs/timeouts.md#http",
+            "HTTP Timeouts",
+            "The default HTTP timeout is 30 seconds.",
+            embedder,
+        )
+        session.commit()
+
+        initial = DraftAnswerPayload(
+            answer_text="Default HTTP timeout is 30 seconds. Supports FTP.",
+            temporal_intent="current_state",
+            as_of_version_id=None,
+            claims=[
+                _make_claim("Default HTTP timeout is 30 seconds."),
+                _make_claim("Supports FTP."),
+            ],
+        )
+
+        def scorer(premise: str, hypothesis: str) -> NLIScores:
+            if "30 seconds" in hypothesis:
+                return NLIScores(entailment=0.92, neutral=0.06, contradiction=0.02)
+            return NLIScores(entailment=0.05, neutral=0.90, contradiction=0.05)
+
+        verifier = MockNLIVerifier(scorer=scorer)
+
+        # Removing the failing claim keeps the locked passing claim verified.
+        removed_ans = ask_verified(
+            session,
+            "HTTP timeout?",
+            FakeLLMClient(
+                [
+                    initial,
+                    RepairAnswerPayload(
+                        answer_text="Default HTTP timeout is 30 seconds.",
+                        revisions=[ClaimRevision(claim_index=1, action="remove")],
+                    ),
+                ]
+            ),
+            embedder,
+            verifier,
+        )
+        assert removed_ans.status == AnswerStatus.VERIFIED.value
+        removed_claims = list(
+            session.scalars(select(Claim).where(Claim.answer_id == removed_ans.id))
+        )
+        assert [c.claim_text for c in removed_claims] == ["Default HTTP timeout is 30 seconds."]
+
+        # Omitting a failing claim keeps its failing Pass 1 verdict -> needs_review, no evidence.
+        omitted_ans = ask_verified(
+            session,
+            "HTTP timeout?",
+            FakeLLMClient(
+                [
+                    initial,
+                    RepairAnswerPayload(
+                        answer_text="Default HTTP timeout is 30 seconds. Supports FTP.",
+                        revisions=[],
+                    ),
+                ]
+            ),
+            embedder,
+            verifier,
+        )
+        assert omitted_ans.status == AnswerStatus.NEEDS_REVIEW.value
+        omitted_claims = list(
+            session.scalars(
+                select(Claim).where(Claim.answer_id == omitted_ans.id).order_by(Claim.claim_index)
+            )
+        )
+        assert [c.verification_status for c in omitted_claims] == ["supported", "unsupported"]
+        ev_bad = list(
+            session.scalars(
+                select(ClaimEvidence).where(ClaimEvidence.claim_id == omitted_claims[1].id)
+            )
+        )
+        assert ev_bad == []
+
+
+def test_all_non_verifiable_claims_blocked_in_qa_and_draft() -> None:
+    engine = _make_sqlite_engine()
+    embedder = HashFakeEmbeddingProvider(dim=EMBEDDING_DIM)
+    with Session(engine) as session:
+        source, snapshot = _seed_source_snapshot(session)
+        _add_section(
+            session,
+            source,
+            snapshot,
+            "docs/core.md#info",
+            "Core",
+            "Service listens on port 8080.",
+            embedder,
+        )
+        session.commit()
+
+        all_non_verifiable = DraftAnswerPayload(
+            answer_text="The service probably works well in general.",
+            temporal_intent="current_state",
+            as_of_version_id=None,
+            claims=[
+                _make_claim("The service probably works well.", "non_verifiable"),
+                _make_claim("Hope this helps!", "non_verifiable"),
+            ],
+        )
+        verifier = MockNLIVerifier(
+            default_scores=NLIScores(entailment=0.95, neutral=0.03, contradiction=0.02)
+        )
+
+        qa_answer = ask_verified(
+            session,
+            "What port does the service listen on?",
+            FakeLLMClient([all_non_verifiable]),
+            embedder,
+            verifier,
+        )
+        assert qa_answer.status == AnswerStatus.BLOCKED.value
+        assert _count_rows(session, ClaimEvidence) == 0
+
+        draft_stateless = verify_draft_claims(
+            session,
+            "The service probably works well.",
+            FakeLLMClient([all_non_verifiable]),
+            embedder,
+            verifier,
+            track_for_drift=False,
+        )
+        assert draft_stateless.status == AnswerStatus.BLOCKED
+        assert draft_stateless.answer_id is None
+
+        draft_tracked = verify_draft_claims(
+            session,
+            "The service probably works well.",
+            FakeLLMClient([all_non_verifiable]),
+            embedder,
+            verifier,
+            track_for_drift=True,
+        )
+        assert draft_tracked.status == AnswerStatus.BLOCKED
+        assert draft_tracked.answer_id is not None
+        persisted = session.get(Answer, draft_tracked.answer_id)
+        assert persisted is not None
+        assert persisted.status == AnswerStatus.BLOCKED.value
         assert _count_rows(session, ClaimEvidence) == 0
 
 
@@ -751,11 +1008,16 @@ def test_ask_verified_prompt_injection_wrapped_and_cannot_bypass_gate() -> None:
                     as_of_version_id=None,
                     claims=[_make_claim(injected_claim)],
                 ),
-                DraftAnswerPayload(
+                RepairAnswerPayload(
                     answer_text=injected_claim,
-                    temporal_intent="current_state",
-                    as_of_version_id=None,
-                    claims=[_make_claim(injected_claim)],
+                    revisions=[
+                        ClaimRevision(
+                            claim_index=0,
+                            action="replace",
+                            claim_text=injected_claim,
+                            claim_type="verifiable_fact",
+                        )
+                    ],
                 ),
             ]
         )

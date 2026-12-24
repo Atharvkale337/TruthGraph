@@ -22,8 +22,10 @@ from truthgraph.verification.gate import (
     verify_claim_against_sections,
 )
 from truthgraph.verification.prompts import (
+    ClaimRevision,
     DecomposedClaim,
     DraftAnswerPayload,
+    RepairAnswerPayload,
     build_draft_verification_prompt,
     build_qa_prompt,
     build_repair_prompt,
@@ -87,23 +89,56 @@ def _get_verifier_model(verifier: NLIVerifier) -> str:
     return str(name)[:255]
 
 
-def _normalize_claim_text(text: str) -> str:
-    return " ".join(text.lower().split())
+def _apply_repair_revisions(
+    claim_pairs: list[tuple[DecomposedClaim, ClaimVerdict | None]],
+    failing_indices: set[int],
+    revisions: list[ClaimRevision],
+    sections: list[RetrievedSection],
+    verifier: NLIVerifier,
+    thresholds: VerificationThresholds,
+) -> list[tuple[DecomposedClaim, ClaimVerdict | None]]:
+    """Merge repair revisions ONLY into failing Pass 1 slots; lock all other claims verbatim."""
+    revisions_by_index: dict[int, ClaimRevision] = {}
+    for revision in revisions:
+        if revision.claim_index not in failing_indices:
+            logger.warning(
+                "Ignoring out-of-scope repair revision for non-flagged claim_index=%d",
+                revision.claim_index,
+            )
+            continue
+        if revision.claim_index in revisions_by_index:
+            raise ValueError(f"Duplicate repair revision for claim_index={revision.claim_index}")
+        revisions_by_index[revision.claim_index] = revision
 
+    merged: list[tuple[DecomposedClaim, ClaimVerdict | None]] = []
+    for idx, (orig_claim, orig_verdict) in enumerate(claim_pairs):
+        if idx not in failing_indices or idx not in revisions_by_index:
+            merged.append((orig_claim, orig_verdict))
+            continue
 
-def _enforce_no_non_verifiable_downgrade(
-    repaired_claims: list[DecomposedClaim],
-    failing_types_by_text: dict[str, Literal["verifiable_fact", "code_assertion"]],
-) -> list[DecomposedClaim]:
-    adjusted: list[DecomposedClaim] = []
-    for claim in repaired_claims:
-        normalized = _normalize_claim_text(claim.claim_text)
-        original_type = failing_types_by_text.get(normalized)
-        if claim.claim_type == "non_verifiable" and original_type is not None:
-            adjusted.append(claim.model_copy(update={"claim_type": original_type}))
-        else:
-            adjusted.append(claim)
-    return adjusted
+        revision = revisions_by_index[idx]
+        if revision.action == "remove":
+            continue
+
+        if revision.claim_text is None or not revision.claim_text.strip():
+            raise ValueError(f"Empty replacement claim_text for claim_index={idx}")
+        new_claim_type = (
+            revision.claim_type if revision.claim_type is not None else orig_claim.claim_type
+        )
+        new_claim = DecomposedClaim(
+            claim_text=revision.claim_text.strip(),
+            claim_type=new_claim_type,
+            entities=list(revision.entities),
+        )
+        new_verdict = verify_claim_against_sections(
+            new_claim.claim_text,
+            new_claim.claim_type,
+            sections,
+            verifier,
+            thresholds,
+        )
+        merged.append((new_claim, new_verdict))
+    return merged
 
 
 def _verify_claims(
@@ -137,7 +172,7 @@ def _determine_answer_status(
 
     verifiable = [verdict for claim, verdict in claim_pairs if claim.claim_type != "non_verifiable"]
     if not verifiable:
-        return AnswerStatus.VERIFIED
+        return AnswerStatus.BLOCKED
 
     supported_count = sum(1 for v in verifiable if v is not None and v.verdict == "supported")
     review_count = sum(
@@ -390,14 +425,9 @@ def ask_verified(
     ]
 
     is_auto_repaired = False
+    answer_text = payload.answer_text
     if failing_for_repair:
-        failing_types_by_text: dict[str, Literal["verifiable_fact", "code_assertion"]] = {}
-        for _idx, failing_claim, _verdict_label in failing_for_repair:
-            if failing_claim.claim_type in ("verifiable_fact", "code_assertion"):
-                failing_types_by_text[_normalize_claim_text(failing_claim.claim_text)] = (
-                    failing_claim.claim_type
-                )
-
+        failing_indices = {idx for idx, _claim, _verdict_label in failing_for_repair}
         repair_system, repair_user = build_repair_prompt(
             question,
             payload,
@@ -409,27 +439,27 @@ def ask_verified(
             repaired_payload, _repair_meta = llm.generate_json(
                 repair_system,
                 repair_user,
-                DraftAnswerPayload,
+                RepairAnswerPayload,
             )
         except Exception as exc:
             logger.warning("ask_verified failed closed on repair LLM call (%s)", type(exc).__name__)
             return _block(f"Answer blocked due to repair failure ({type(exc).__name__}).")
 
-        if not repaired_payload.claims:
-            return _block("Answer blocked because repair returned no verifiable claims.")
-
-        repaired_claims = _enforce_no_non_verifiable_downgrade(
-            repaired_payload.claims,
-            failing_types_by_text,
-        )
         try:
-            claim_pairs = _verify_claims(repaired_claims, sections, verifier, active_thresholds)
+            claim_pairs = _apply_repair_revisions(
+                claim_pairs,
+                failing_indices,
+                repaired_payload.revisions,
+                sections,
+                verifier,
+                active_thresholds,
+            )
         except Exception as exc:
             logger.warning(
-                "ask_verified failed closed on post-repair NLI check (%s)", type(exc).__name__
+                "ask_verified failed closed on repair merge/verification (%s)", type(exc).__name__
             )
             return _block(f"Answer blocked due to verification failure ({type(exc).__name__}).")
-        payload = repaired_payload
+        answer_text = repaired_payload.answer_text
         is_auto_repaired = True
 
     status = _determine_answer_status(bool(sections), claim_pairs)
@@ -446,7 +476,7 @@ def ask_verified(
         question=question,
         temporal_intent=payload.temporal_intent,
         as_of_version_id=effective_version,
-        answer_text=payload.answer_text,
+        answer_text=answer_text,
         status=status,
         is_auto_repaired=is_auto_repaired,
         claim_pairs=claim_pairs,

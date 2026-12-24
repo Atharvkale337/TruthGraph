@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from truthgraph.retrieval.hybrid import RetrievedSection
 
 ClaimType = Literal["verifiable_fact", "code_assertion", "non_verifiable"]
+VerifiableClaimType = Literal["verifiable_fact", "code_assertion"]
 TemporalIntent = Literal["current_state", "as_of_version", "historical"]
 
 _SOURCE_DOC_TAG_RE = re.compile(r"<(\s*/?\s*source_document\b)", re.IGNORECASE)
@@ -53,12 +54,14 @@ DRAFT_SYSTEM_PROMPT = (
 REPAIR_SYSTEM_PROMPT = (
     "You are TRUTHGRAPH's targeted grounding repair engine.\n"
     f"{_UNTRUSTED_DATA_POLICY}\n\n"
-    "REPAIR CONSTRAINT: Revise ONLY the listed failing claims so every revised claim is "
-    "strictly supported by the provided <source_document> blocks (or replace an unsupported "
-    "statement with an explicit statement of what the docs actually say). Keep all already "
-    "supported claims unchanged and do not invent new claims. Update `answer_text` only as "
-    "needed to reflect the revised failing claims.\n\n"
-    f"{_DECOMPOSITION_POLICY}"
+    "REPAIR CONSTRAINT: Revise ONLY the listed failing claim indices by emitting entries in "
+    "`revisions` keyed by `claim_index`. Set `action` to 'replace' (with a self-contained "
+    "`claim_text` strictly supported by the provided <source_document> blocks, NO unresolved "
+    "pronouns, and `claim_type` set to 'verifiable_fact' or 'code_assertion') or 'remove' "
+    "(if the claim cannot be supported). Never modify or drop non-flagged claims; they are "
+    "locked verbatim outside your output. Never reclassify a failing claim as "
+    "'non_verifiable'. Populate `entities` with key technical terms and subjects for each "
+    "replacement. Update `answer_text` only as needed to reflect the revised failing claims."
 )
 
 
@@ -77,6 +80,23 @@ class DraftAnswerPayload(BaseModel):
     temporal_intent: TemporalIntent
     as_of_version_id: str | None = None
     claims: list[DecomposedClaim] = Field(default_factory=list)
+
+
+class ClaimRevision(BaseModel):
+    """Targeted repair operation restricted to a single failing Pass 1 claim index."""
+
+    claim_index: int = Field(ge=0)
+    action: Literal["replace", "remove"]
+    claim_text: str | None = None
+    claim_type: VerifiableClaimType | None = None
+    entities: list[str] = Field(default_factory=list)
+
+
+class RepairAnswerPayload(BaseModel):
+    """Structured repair output keyed by failing Pass 1 claim index."""
+
+    answer_text: str
+    revisions: list[ClaimRevision] = Field(default_factory=list)
 
 
 def escape_untrusted_text(text: str) -> str:
@@ -167,9 +187,9 @@ def build_repair_prompt(
     user = (
         f"{version_line}"
         f"{question_block}"
-        "Previous draft claims (keep passing claims unchanged):\n"
+        "Locked Pass 1 claims (non-flagged indices cannot be modified):\n"
         f"{chr(10).join(prior_lines)}\n\n"
-        "Failing claims to revise ONLY:\n"
+        "Failing claim indices to revise ONLY via `revisions`:\n"
         f"{chr(10).join(failing_lines)}\n\n"
         f"Reference documents:\n{docs_block}"
     )
