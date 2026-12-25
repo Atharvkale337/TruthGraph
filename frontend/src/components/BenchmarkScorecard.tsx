@@ -1,6 +1,11 @@
 import { BarChart3, Terminal } from "lucide-react";
 import type { BaselineSummary, BenchmarkReport } from "../api/client";
 
+const DATASET_LABELS: Record<string, string> = {
+  github: "GitHub docs",
+  wikipedia: "Wikipedia",
+};
+
 const BASELINE_ORDER = [
   "plain_rag",
   "brute_force_llm",
@@ -183,6 +188,12 @@ export function BenchmarkScorecard({
   const t0 = report.t0_claim_suite;
   const ds = report.dataset_summary;
   const probes = t0.end_to_end_false_premise_probes;
+  const breakdownEntries = report.dataset_breakdown
+    ? Object.entries(report.dataset_breakdown)
+    : [];
+  const classifierEval = report.change_classifier_eval ?? null;
+  const hasExtendedEval =
+    breakdownEntries.length > 0 || classifierEval !== null;
 
   return (
     <section aria-labelledby="benchmark-heading" className="space-y-6">
@@ -553,6 +564,173 @@ export function BenchmarkScorecard({
           </div>
         </div>
       </div>
+
+      {(hasExtendedEval) && (
+        <div
+          className={`grid grid-cols-1 gap-6 ${
+            breakdownEntries.length > 0 && classifierEval
+              ? "xl:grid-cols-3"
+              : ""
+          }`}
+        >
+          {breakdownEntries.length > 0 && (
+            <div
+              className={`${
+                classifierEval ? "xl:col-span-2" : ""
+              } overflow-hidden rounded-xl border border-hairline bg-surface`}
+            >
+              <div className="border-b border-hairline px-5 py-4 space-y-1">
+                <h2 className="text-[15px] font-medium text-ink">
+                  Dataset breakdown
+                </h2>
+                <p className="text-[13px] text-ink-secondary">
+                  TRUTHGRAPH Full t1 performance across included evaluation domains.
+                </p>
+              </div>
+              <div className="overflow-x-auto">
+                <table
+                  aria-label="Dataset breakdown"
+                  className="w-full min-w-[520px] border-collapse text-[13px]"
+                >
+                  <thead>
+                    <tr className="border-b border-hairline bg-canvas text-ink-secondary">
+                      <th scope="col" className="px-5 py-3 text-left font-medium">
+                        Domain
+                      </th>
+                      <th scope="col" className="px-3 py-3 text-right font-medium">
+                        Cases
+                      </th>
+                      <th scope="col" className="px-3 py-3 text-right font-medium">
+                        Precision
+                      </th>
+                      <th scope="col" className="px-3 py-3 text-right font-medium">
+                        Recall
+                      </th>
+                      <th scope="col" className="px-3 py-3 text-right font-medium">
+                        F1
+                      </th>
+                      <th scope="col" className="px-3 py-3 text-right font-medium">
+                        Noise FPR
+                      </th>
+                      <th scope="col" className="px-5 py-3 text-right font-medium">
+                        Repair acc
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {breakdownEntries.map(([datasetKey, perBaseline]) => {
+                      const entry =
+                        perBaseline.truthgraph_full ??
+                        Object.values(perBaseline)[0];
+                      if (!entry) return null;
+                      const det = entry.t1_stale_detection;
+                      const rep = entry.repair;
+                      const domainLabel =
+                        DATASET_LABELS[datasetKey] ?? datasetKey;
+
+                      return (
+                        <tr key={datasetKey} className="hover:bg-canvas/70">
+                          <th
+                            scope="row"
+                            className="px-5 py-3 text-left font-medium text-ink"
+                          >
+                            {domainLabel}
+                          </th>
+                          <td className="px-3 py-3 text-right font-mono text-ink-secondary tabular-nums">
+                            {entry.cases_evaluated}
+                          </td>
+                          <td className="px-3 py-3 text-right font-mono text-ink tabular-nums">
+                            {det.precision.toFixed(3)}
+                          </td>
+                          <td className="px-3 py-3 text-right font-mono text-ink tabular-nums">
+                            {det.recall.toFixed(3)}
+                          </td>
+                          <td className="px-3 py-3 text-right font-mono font-medium text-accent tabular-nums">
+                            {det.f1.toFixed(3)}
+                          </td>
+                          <td className="px-3 py-3 text-right font-mono text-ink tabular-nums">
+                            {`${det.noise_false_positive_rate_pct.toFixed(1)}%`}
+                          </td>
+                          <td className="px-5 py-3 text-right font-mono text-ink tabular-nums">
+                            {`${rep.post_repair_correctness_pct.toFixed(1)}%`}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {classifierEval && (
+            <div className="overflow-hidden rounded-xl border border-hairline bg-surface flex flex-col">
+              <div className="border-b border-hairline px-5 py-4 space-y-1">
+                <h2 className="text-[15px] font-medium text-ink">
+                  Change classifier
+                </h2>
+                <p className="text-[13px] text-ink-secondary">
+                  Lazy evolution vs correction classification on historical cases.
+                </p>
+              </div>
+              <div className="p-5 space-y-4 text-[13px]">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-ink-secondary">Accuracy</span>
+                  <span className="text-[24px] font-medium leading-none text-ink tabular-nums">
+                    {`${(classifierEval.accuracy * 100).toFixed(1)}%`}
+                  </span>
+                </div>
+                <dl className="space-y-2 border-t border-hairline pt-3 font-mono tabular-nums">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="font-sans text-ink-secondary">
+                      Historical cases
+                    </dt>
+                    <dd className="text-ink">{classifierEval.total}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="font-sans text-ink-secondary">
+                      Correction F1
+                    </dt>
+                    <dd className="text-ink">
+                      {`${classifierEval.f1.toFixed(3)} (P ${classifierEval.precision.toFixed(3)} · R ${classifierEval.recall.toFixed(3)})`}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="font-sans text-ink-secondary">
+                      TP / FP / TN / FN
+                    </dt>
+                    <dd className="text-ink-secondary">
+                      {`${classifierEval.tp} / ${classifierEval.fp} / ${classifierEval.tn} / ${classifierEval.fn}`}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-hairline pt-2">
+                    <dt className="font-sans text-ink-secondary">
+                      Historical LLM calls
+                    </dt>
+                    <dd className="text-ink">
+                      {classifierEval.historical_classifier_calls}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="font-sans text-ink-secondary">
+                      current_state LLM calls
+                    </dt>
+                    <dd
+                      className={
+                        classifierEval.current_state_classifier_calls === 0
+                          ? "font-medium text-accent"
+                          : "text-ink"
+                      }
+                    >
+                      {classifierEval.current_state_classifier_calls}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       <footer className="rounded-xl border border-hairline bg-surface px-5 py-4 text-xs leading-5 text-ink-muted space-y-1">
         <p className="font-mono">

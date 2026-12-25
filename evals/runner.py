@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from truthgraph.config import get_settings
 from truthgraph.connectors.base import NormalizedSection, SnapshotPayload, SourceConnector
 from truthgraph.connectors.github_docs import GitHubDocsConnector
+from truthgraph.connectors.wikipedia import WikipediaConnector
 from truthgraph.db.models import (
     Answer,
     Claim,
@@ -35,7 +36,11 @@ from truthgraph.db.models import (
     Source,
 )
 from truthgraph.db.session import Base
-from truthgraph.impact.engine import SupersessionVerdict, run_impact_for_snapshot
+from truthgraph.impact.engine import (
+    ChangeClassificationVerdict,
+    SupersessionVerdict,
+    run_impact_for_snapshot,
+)
 from truthgraph.ingestion.service import sync_source
 from truthgraph.llm.client import (
     FakeLLMClient,
@@ -67,6 +72,7 @@ T = TypeVar("T", bound=BaseModel)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_REPLAY_PATH = REPO_ROOT / "evals" / "datasets" / "github_replay.json"
+DEFAULT_WIKIPEDIA_REPLAY_PATH = REPO_ROOT / "evals" / "datasets" / "wikipedia_replay.json"
 DEFAULT_CLAIM_SUITE_PATH = REPO_ROOT / "evals" / "datasets" / "claim_corruption_suite.json"
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "evals" / "results"
 
@@ -87,6 +93,15 @@ CATEGORIES = (
     "typo_noise",
     "historical",
 )
+WIKIPEDIA_CATEGORIES = (
+    "leadership_evolution",
+    "metric_update",
+    "retroactive_correction",
+    "new_addition",
+    "typo_noise",
+    "historical",
+)
+ALL_CATEGORIES = tuple(dict.fromkeys((*CATEGORIES, *WIKIPEDIA_CATEGORIES)))
 BASELINE_ORDER = (
     "plain_rag",
     "brute_force_llm",
@@ -299,6 +314,7 @@ class _MeteredLLMClient:
         self.input_tokens = 0
         self.output_tokens = 0
         self.used_estimated = False
+        self.schema_calls: Counter[str] = Counter()
 
     def generate_json(self, system: str, user: str, schema: type[T]) -> tuple[T, LLMResponse]:
         parsed, meta = self._inner.generate_json(system, user, schema)
@@ -311,6 +327,7 @@ class _MeteredLLMClient:
         self.calls += 1
         self.input_tokens += in_tok
         self.output_tokens += out_tok
+        self.schema_calls[schema.__name__] += 1
         return parsed, meta
 
     def snapshot(self) -> tuple[int, int, int]:
@@ -332,6 +349,15 @@ class _CaseMockLLMHandler:
         self.phase: str = "t0"
 
     def __call__(self, system: str, user: str, schema: type[BaseModel]) -> BaseModel:
+        if schema is ChangeClassificationVerdict:
+            gold = self.case.get("gold_change_classification", "evolution")
+            cls_label = "correction" if gold == "correction" else "evolution"
+            reason = (
+                "Edit corrects or restates an earlier factual claim."
+                if cls_label == "correction"
+                else "Edit reflects real-world evolution over time."
+            )
+            return ChangeClassificationVerdict(classification=cls_label, reason=reason)
         if schema is SupersessionVerdict:
             superseded = bool(self.case.get("expected_supersession", False))
             reason = (
@@ -511,6 +537,11 @@ def _build_connector_for_case(
                     _to_norm_sections(case["t1_sections"]),
                 ),
             },
+        )
+    if case.get("connector_type") == "wikipedia":
+        return WikipediaConnector(
+            page_title=str(case.get("page_title", case["repo"])),
+            external_key=f"{case['repo']}::{case['id']}",
         )
     docs_path = _DOCS_PATH_BY_REPO.get(case["repo"], "docs")
     raw_connector = GitHubDocsConnector(
@@ -696,8 +727,9 @@ def _run_case_for_baseline(
             stack.callback(close_fn)
         session = stack.enter_context(_make_sqlite_session())
 
+        connector_type = str(case.get("connector_type", "github_docs"))
         source = Source(
-            connector_type="github_docs",
+            connector_type=connector_type,
             external_key=f"{case['repo']}::{case['id']}",
             display_name=case["repo"],
         )
@@ -743,6 +775,23 @@ def _run_case_for_baseline(
         t1_sync = sync_source(session, source, connector, embedder, version_id=case["t1_version"])
         assert t1_sync.status == "synced" and t1_sync.snapshot_id is not None
 
+        # Simulate Wikipedia diffs arriving with `unknown` classification before lazy LLM check.
+        if connector_type == "wikipedia":
+            wiki_diffs = list(
+                session.scalars(
+                    select(SectionDiff).where(
+                        SectionDiff.source_id == source.id,
+                        SectionDiff.to_snapshot_id == t1_sync.snapshot_id,
+                        SectionDiff.diff_type.not_in(("noise", "moved")),
+                        SectionDiff.change_classification.is_(None),
+                    )
+                ).all()
+            )
+            if wiki_diffs:
+                for diff in wiki_diffs:
+                    diff.change_classification = "unknown"
+                session.commit()
+
         if handler is not None:
             handler.phase = "t1"
 
@@ -751,6 +800,7 @@ def _run_case_for_baseline(
         final_status = t0_status
         final_answer_text = answer_text
         auto_repaired = False
+        predicted_change_classification: str | None = None
 
         if baseline == "plain_rag":
             predicted_stale = False
@@ -863,6 +913,22 @@ def _run_case_for_baseline(
                 predicted_stale = False
                 final_status = refreshed.status
                 final_answer_text = refreshed.answer_text
+            if connector_type == "wikipedia":
+                cls_values = set(
+                    session.scalars(
+                        select(SectionDiff.change_classification).where(
+                            SectionDiff.source_id == source.id,
+                            SectionDiff.to_snapshot_id == t1_sync.snapshot_id,
+                            SectionDiff.diff_type.not_in(("noise", "moved")),
+                        )
+                    ).all()
+                )
+                if "correction" in cls_values:
+                    predicted_change_classification = "correction"
+                elif "evolution" in cls_values:
+                    predicted_change_classification = "evolution"
+                elif "unknown" in cls_values:
+                    predicted_change_classification = "unknown"
         else:
             raise ValueError(f"Unknown baseline: {baseline}")
 
@@ -875,12 +941,17 @@ def _run_case_for_baseline(
     )
     case_result = {
         "id": case["id"],
+        "dataset": str(case.get("_dataset", "github")),
         "repo": case["repo"],
         "category": case["category"],
         "split": case["split"],
+        "expected_temporal_intent": case["expected_temporal_intent"],
         "expected_impact": case["expected_impact"],
         "expected_stale": case["expected_impact"] == "stale",
         "predicted_stale": predicted_stale,
+        "gold_change_classification": case.get("gold_change_classification"),
+        "predicted_change_classification": predicted_change_classification,
+        "classifier_calls": metered_llm.schema_calls.get("ChangeClassificationVerdict", 0),
         "expects_needs_review": bool(case.get("expects_needs_review", False)),
         "t0_status": t0_status,
         "final_status": final_status,
@@ -908,63 +979,13 @@ def _require_llm(llm: LLMClient | None) -> LLMClient:
     return llm
 
 
-def _evaluate_baseline(
-    baseline: str,
-    cases: Sequence[dict[str, Any]],
+def _summarize_case_metrics(
+    case_results: Sequence[dict[str, Any]],
     *,
-    mock: bool,
-    embedder: EmbeddingProvider,
-    base_verifier: NLIVerifier,
-    live_llm: LLMClient | None,
-    pricing_model: str,
-    github_token: str | None,
-    thresholds: VerificationThresholds,
+    categories: Sequence[str],
     n_resamples: int,
     seed: int,
-    snapshot_cache: dict[tuple[str, str], SnapshotPayload] | None = None,
-) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    if tracemalloc.is_tracing():
-        tracemalloc.stop()
-    tracemalloc.start()
-    wall_start = time.perf_counter()
-
-    case_results: list[dict[str, Any]] = []
-    all_nli_latencies: list[float] = []
-    t0_calls = t1_calls = 0
-    t0_in = t0_out = t1_in = t1_out = 0
-    used_estimated = False
-
-    try:
-        for case in cases:
-            res, tel = _run_case_for_baseline(
-                baseline,
-                case,
-                mock=mock,
-                embedder=embedder,
-                base_verifier=base_verifier,
-                live_llm=live_llm,
-                pricing_model=pricing_model,
-                github_token=github_token,
-                thresholds=thresholds,
-                snapshot_cache=snapshot_cache,
-            )
-            case_results.append(res)
-            all_nli_latencies.extend(tel["nli_latencies_ms"])
-            t0_calls += tel["t0_llm_calls"]
-            t1_calls += tel["t1_llm_calls"]
-            t0_in += tel["t0_input_tokens"]
-            t0_out += tel["t0_output_tokens"]
-            t1_in += tel["t1_input_tokens"]
-            t1_out += tel["t1_output_tokens"]
-            used_estimated = used_estimated or bool(tel["used_estimated"])
-        _, peak_bytes = tracemalloc.get_traced_memory()
-    finally:
-        if tracemalloc.is_tracing():
-            tracemalloc.stop()
-
-    wall_time_ms = round((time.perf_counter() - wall_start) * 1000.0, 2)
-    peak_ram_mb = round(peak_bytes / (1024.0 * 1024.0), 3)
-
+) -> tuple[dict[str, Any], dict[str, Any]]:
     y_true = [bool(item["expected_stale"]) for item in case_results]
     y_pred = [bool(item["predicted_stale"]) for item in case_results]
     tp = sum(1 for t, p in zip(y_true, y_pred, strict=True) if t and p)
@@ -979,7 +1000,7 @@ def _evaluate_baseline(
     noise_fpr_pct = round((noise_fp / len(noise_cases) * 100.0), 2) if noise_cases else 0.0
 
     per_category: dict[str, dict[str, Any]] = {}
-    for cat in CATEGORIES:
+    for cat in categories:
         cat_items = [item for item in case_results if item["category"] == cat]
         if not cat_items:
             per_category[cat] = {
@@ -1039,6 +1060,184 @@ def _evaluate_baseline(
         round(abstain_tp / (abstain_tp + abstain_fp), 4) if (abstain_tp + abstain_fp) > 0 else 0.0
     )
 
+    detection = {
+        "tp": tp,
+        "fp": fp,
+        "tn": tn,
+        "fn": fn,
+        "precision": round(precision, 4),
+        "recall": round(recall, 4),
+        "f1": round(f1, 4),
+        "bootstrap_ci": ci,
+        "noise_false_positive_rate_pct": noise_fpr_pct,
+        "noise_fp_count": noise_fp,
+        "noise_total": len(noise_cases),
+        "per_category": per_category,
+    }
+    repair = {
+        "oracle_correct_count": oracle_correct,
+        "oracle_total_count": len(non_abstained),
+        "post_repair_correctness_pct": post_repair_pct,
+        "auto_repaired_count": sum(1 for item in case_results if item["auto_repaired"]),
+        "needs_review_count": sum(
+            1 for item in case_results if item["final_status"] == "needs_review"
+        ),
+        "unchanged_count": sum(
+            1 for item in case_results if item["expected_impact"] == "unchanged"
+        ),
+        "historically_valid_count": sum(
+            1 for item in case_results if item["expected_impact"] == "historically_valid"
+        ),
+        "needs_review_abstention": {
+            "tp": abstain_tp,
+            "fp": abstain_fp,
+            "fn": abstain_fn,
+            "precision": abstain_precision,
+        },
+    }
+    return detection, repair
+
+
+def _compute_change_classifier_eval(
+    tg_case_results: Sequence[dict[str, Any]],
+) -> dict[str, Any]:
+    wiki_items = [item for item in tg_case_results if item["dataset"] == "wikipedia"]
+    current_state_calls = sum(
+        int(item.get("classifier_calls", 0))
+        for item in wiki_items
+        if item["expected_temporal_intent"] == "current_state"
+    )
+    hist_items = [
+        item
+        for item in wiki_items
+        if item["expected_temporal_intent"] in ("historical", "as_of_version")
+        and item.get("gold_change_classification") in ("evolution", "correction")
+    ]
+    y_true = [item["gold_change_classification"] == "correction" for item in hist_items]
+    y_pred = [item.get("predicted_change_classification") == "correction" for item in hist_items]
+    tp = sum(1 for t, p in zip(y_true, y_pred, strict=True) if t and p)
+    fp = sum(1 for t, p in zip(y_true, y_pred, strict=True) if not t and p)
+    tn = sum(1 for t, p in zip(y_true, y_pred, strict=True) if not t and not p)
+    fn = sum(1 for t, p in zip(y_true, y_pred, strict=True) if t and not p)
+    precision, recall, f1 = _compute_prf(y_true, y_pred)
+    accuracy = ((tp + tn) / len(hist_items)) if hist_items else 0.0
+    errors = [
+        {
+            "id": item["id"],
+            "gold": item["gold_change_classification"],
+            "predicted": item.get("predicted_change_classification"),
+        }
+        for item in hist_items
+        if item.get("predicted_change_classification") != item["gold_change_classification"]
+    ]
+    return {
+        "total": len(hist_items),
+        "tp": tp,
+        "fp": fp,
+        "tn": tn,
+        "fn": fn,
+        "accuracy": round(accuracy, 4),
+        "precision": round(precision, 4),
+        "recall": round(recall, 4),
+        "f1": round(f1, 4),
+        "positive_label": "correction",
+        "historical_classifier_calls": sum(
+            int(item.get("classifier_calls", 0)) for item in hist_items
+        ),
+        "current_state_classifier_calls": current_state_calls,
+        "errors": errors,
+    }
+
+
+def _compute_dataset_breakdown(
+    all_case_results: dict[str, list[dict[str, Any]]],
+    *,
+    datasets_included: Sequence[str],
+    n_resamples: int,
+    seed: int,
+) -> dict[str, dict[str, Any]]:
+    breakdown: dict[str, dict[str, Any]] = {}
+    for ds_name in datasets_included:
+        cats = WIKIPEDIA_CATEGORIES if ds_name == "wikipedia" else CATEGORIES
+        per_baseline: dict[str, Any] = {}
+        for baseline in BASELINE_ORDER:
+            subset = [
+                item for item in all_case_results[baseline] if item["dataset"] == ds_name
+            ]
+            det, rep = _summarize_case_metrics(
+                subset, categories=cats, n_resamples=n_resamples, seed=seed
+            )
+            per_baseline[baseline] = {
+                "cases_evaluated": len(subset),
+                "t1_stale_detection": det,
+                "repair": rep,
+            }
+        breakdown[ds_name] = per_baseline
+    return breakdown
+
+
+def _evaluate_baseline(
+    baseline: str,
+    cases: Sequence[dict[str, Any]],
+    *,
+    mock: bool,
+    embedder: EmbeddingProvider,
+    base_verifier: NLIVerifier,
+    live_llm: LLMClient | None,
+    pricing_model: str,
+    github_token: str | None,
+    thresholds: VerificationThresholds,
+    n_resamples: int,
+    seed: int,
+    categories: Sequence[str] = CATEGORIES,
+    snapshot_cache: dict[tuple[str, str], SnapshotPayload] | None = None,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    if tracemalloc.is_tracing():
+        tracemalloc.stop()
+    tracemalloc.start()
+    wall_start = time.perf_counter()
+
+    case_results: list[dict[str, Any]] = []
+    all_nli_latencies: list[float] = []
+    t0_calls = t1_calls = 0
+    t0_in = t0_out = t1_in = t1_out = 0
+    used_estimated = False
+
+    try:
+        for case in cases:
+            res, tel = _run_case_for_baseline(
+                baseline,
+                case,
+                mock=mock,
+                embedder=embedder,
+                base_verifier=base_verifier,
+                live_llm=live_llm,
+                pricing_model=pricing_model,
+                github_token=github_token,
+                thresholds=thresholds,
+                snapshot_cache=snapshot_cache,
+            )
+            case_results.append(res)
+            all_nli_latencies.extend(tel["nli_latencies_ms"])
+            t0_calls += tel["t0_llm_calls"]
+            t1_calls += tel["t1_llm_calls"]
+            t0_in += tel["t0_input_tokens"]
+            t0_out += tel["t0_output_tokens"]
+            t1_in += tel["t1_input_tokens"]
+            t1_out += tel["t1_output_tokens"]
+            used_estimated = used_estimated or bool(tel["used_estimated"])
+        _, peak_bytes = tracemalloc.get_traced_memory()
+    finally:
+        if tracemalloc.is_tracing():
+            tracemalloc.stop()
+
+    wall_time_ms = round((time.perf_counter() - wall_start) * 1000.0, 2)
+    peak_ram_mb = round(peak_bytes / (1024.0 * 1024.0), 3)
+
+    detection, repair = _summarize_case_metrics(
+        case_results, categories=categories, n_resamples=n_resamples, seed=seed
+    )
+
     if all_nli_latencies:
         lat_arr = np.asarray(all_nli_latencies, dtype=np.float64)
         nli_latency = {
@@ -1057,41 +1256,8 @@ def _evaluate_baseline(
     summary = {
         "display_name": display_name,
         "description": description,
-        "t1_stale_detection": {
-            "tp": tp,
-            "fp": fp,
-            "tn": tn,
-            "fn": fn,
-            "precision": round(precision, 4),
-            "recall": round(recall, 4),
-            "f1": round(f1, 4),
-            "bootstrap_ci": ci,
-            "noise_false_positive_rate_pct": noise_fpr_pct,
-            "noise_fp_count": noise_fp,
-            "noise_total": len(noise_cases),
-            "per_category": per_category,
-        },
-        "repair": {
-            "oracle_correct_count": oracle_correct,
-            "oracle_total_count": len(non_abstained),
-            "post_repair_correctness_pct": post_repair_pct,
-            "auto_repaired_count": sum(1 for item in case_results if item["auto_repaired"]),
-            "needs_review_count": sum(
-                1 for item in case_results if item["final_status"] == "needs_review"
-            ),
-            "unchanged_count": sum(
-                1 for item in case_results if item["expected_impact"] == "unchanged"
-            ),
-            "historically_valid_count": sum(
-                1 for item in case_results if item["expected_impact"] == "historically_valid"
-            ),
-            "needs_review_abstention": {
-                "tp": abstain_tp,
-                "fp": abstain_fp,
-                "fn": abstain_fn,
-                "precision": abstain_precision,
-            },
-        },
+        "t1_stale_detection": detection,
+        "repair": repair,
         "cost_and_hardware": {
             "llm_calls": t0_calls + t1_calls,
             "t0_llm_calls": t0_calls,
@@ -1428,7 +1594,8 @@ def _render_scorecard_md(report: dict[str, Any]) -> str:
             "|---|---:|---:|---:|---:|",
         ]
     )
-    for cat in CATEGORIES:
+    active_categories = tuple(ds.get("categories", CATEGORIES))
+    for cat in active_categories:
         row_vals = []
         for name in BASELINE_ORDER:
             cat_stats = report["baselines"][name]["t1_stale_detection"]["per_category"][cat]
@@ -1437,10 +1604,55 @@ def _render_scorecard_md(report: dict[str, Any]) -> str:
             )
         lines.append(f"| `{cat}` | " + " | ".join(row_vals) + " |")
 
+    breakdown = report.get("dataset_breakdown")
+    if breakdown:
+        lines.extend(
+            [
+                "",
+                "## 4. Per-Dataset Breakdown",
+                "",
+                "| Dataset | Baseline | Cases | Precision | Recall | F1 | Noise FPR | Repair Acc |",
+                "|---|---|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for ds_name, per_base in breakdown.items():
+            for name in BASELINE_ORDER:
+                entry = per_base[name]
+                det = entry["t1_stale_detection"]
+                rep = entry["repair"]
+                lines.append(
+                    f"| `{ds_name}` | **{BASELINE_META[name][0]}** | {entry['cases_evaluated']} | "
+                    f"{det['precision']:.3f} | {det['recall']:.3f} | {det['f1']:.3f} | "
+                    f"{det['noise_false_positive_rate_pct']:.1f}% | "
+                    f"{rep['post_repair_correctness_pct']:.1f}% |"
+                )
+
+    cls_eval = report.get("change_classifier_eval")
+    if cls_eval is not None:
+        lines.extend(
+            [
+                "",
+                "## 5. Change Classifier Evaluation (`evolution` vs `correction`)",
+                "",
+                "| Metric | Value |",
+                "|---|---:|",
+                f"| Historical cases evaluated | {cls_eval['total']} |",
+                f"| Accuracy | {cls_eval['accuracy']:.4f} |",
+                f"| Precision (`correction`) | {cls_eval['precision']:.4f} |",
+                f"| Recall (`correction`) | {cls_eval['recall']:.4f} |",
+                f"| F1 (`correction`) | {cls_eval['f1']:.4f} |",
+                f"| Confusion (TP/FP/TN/FN) | "
+                f"{cls_eval['tp']}/{cls_eval['fp']}/{cls_eval['tn']}/{cls_eval['fn']} |",
+                f"| Historical classifier LLM calls | {cls_eval['historical_classifier_calls']} |",
+                f"| `current_state` classifier LLM calls | "
+                f"{cls_eval['current_state_classifier_calls']} |",
+            ]
+        )
+
     lines.extend(
         [
             "",
-            "## 4. Knowledge-Cutoff Note",
+            "## Knowledge-Cutoff Note",
             "",
             ds["knowledge_cutoff_note"],
             "",
@@ -1449,13 +1661,44 @@ def _render_scorecard_md(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _load_replay_datasets(
+    dataset: str,
+    replay_dataset_path: Path,
+    wikipedia_dataset_path: Path,
+) -> tuple[list[dict[str, Any]], list[str], tuple[str, ...], str]:
+    all_cases: list[dict[str, Any]] = []
+    notes: list[str] = []
+    included: list[str] = []
+    if dataset in ("github", "all"):
+        gh_data = json.loads(replay_dataset_path.read_text(encoding="utf-8"))
+        all_cases.extend({**case, "_dataset": "github"} for case in gh_data["cases"])
+        if gh_data.get("knowledge_cutoff_note"):
+            notes.append(f"GitHub: {gh_data['knowledge_cutoff_note']}")
+        included.append("github")
+    if dataset in ("wikipedia", "all"):
+        wiki_data = json.loads(wikipedia_dataset_path.read_text(encoding="utf-8"))
+        all_cases.extend({**case, "_dataset": "wikipedia"} for case in wiki_data["cases"])
+        if wiki_data.get("knowledge_cutoff_note"):
+            notes.append(f"Wikipedia: {wiki_data['knowledge_cutoff_note']}")
+        included.append("wikipedia")
+    if dataset == "github":
+        active_categories: tuple[str, ...] = CATEGORIES
+    elif dataset == "wikipedia":
+        active_categories = WIKIPEDIA_CATEGORIES
+    else:
+        active_categories = ALL_CATEGORIES
+    return all_cases, included, active_categories, " ".join(notes)
+
+
 def run_benchmark(
     *,
     mode: str = "smoke",
     mock: bool = False,
+    dataset: str = "github",
     split_filter: str = "all",
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     replay_dataset_path: Path = DEFAULT_REPLAY_PATH,
+    wikipedia_dataset_path: Path = DEFAULT_WIKIPEDIA_REPLAY_PATH,
     claim_suite_path: Path = DEFAULT_CLAIM_SUITE_PATH,
     n_resamples: int = 1000,
     seed: int = 42,
@@ -1463,11 +1706,14 @@ def run_benchmark(
     """Run t0 claim suite + 4-baseline t1 replay, writing latest.json and scorecard.md."""
     if mode not in ("smoke", "full"):
         raise ValueError(f"Unsupported mode: {mode!r}")
+    if dataset not in ("github", "wikipedia", "all"):
+        raise ValueError(f"Unsupported dataset: {dataset!r}")
     if split_filter not in ("all", "dev", "test"):
         raise ValueError(f"Unsupported split: {split_filter!r}")
 
-    replay_data = json.loads(replay_dataset_path.read_text(encoding="utf-8"))
-    all_cases: list[dict[str, Any]] = list(replay_data["cases"])
+    all_cases, datasets_included, active_categories, cutoff_note = _load_replay_datasets(
+        dataset, replay_dataset_path, wikipedia_dataset_path
+    )
     claim_data = json.loads(claim_suite_path.read_text(encoding="utf-8"))
     all_claims: list[dict[str, Any]] = list(claim_data["claims"])
 
@@ -1475,7 +1721,9 @@ def run_benchmark(
     if split_filter != "all":
         selected_cases = [case for case in selected_cases if case["split"] == split_filter]
     if not selected_cases:
-        raise ValueError(f"No replay cases matched mode={mode!r}, split={split_filter!r}")
+        raise ValueError(
+            f"No replay cases matched dataset={dataset!r}, mode={mode!r}, split={split_filter!r}"
+        )
 
     settings = get_settings()
     thresholds = VerificationThresholds(
@@ -1526,6 +1774,7 @@ def run_benchmark(
             thresholds=thresholds,
             n_resamples=n_resamples,
             seed=seed,
+            categories=active_categories,
             snapshot_cache=snapshot_cache,
         )
         baselines[baseline] = summary
@@ -1548,8 +1797,12 @@ def run_benchmark(
         "generated_at": datetime.now(UTC).isoformat(),
         "mode": mode,
         "mock": mock,
+        "dataset": dataset,
         "split_filter": split_filter,
         "dataset_summary": {
+            "dataset": dataset,
+            "datasets_included": datasets_included,
+            "categories": list(active_categories),
             "replay_cases_total": len(all_cases),
             "replay_cases_evaluated": len(selected_cases),
             "dev_cases_total": sum(1 for c in all_cases if c["split"] == "dev"),
@@ -1559,7 +1812,7 @@ def run_benchmark(
             "class_balance": class_balance,
             "category_counts": category_counts,
             "repos": sorted({c["repo"] for c in selected_cases}),
-            "knowledge_cutoff_note": replay_data.get("knowledge_cutoff_note", ""),
+            "knowledge_cutoff_note": cutoff_note,
         },
         "models": {
             "llm_model": llm_model_label,
@@ -1578,6 +1831,16 @@ def run_benchmark(
         "baselines": baselines,
         "case_results": all_case_results,
     }
+    if dataset in ("wikipedia", "all"):
+        report["dataset_breakdown"] = _compute_dataset_breakdown(
+            all_case_results,
+            datasets_included=datasets_included,
+            n_resamples=n_resamples,
+            seed=seed,
+        )
+        report["change_classifier_eval"] = _compute_change_classifier_eval(
+            all_case_results["truthgraph_full"]
+        )
 
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "latest.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -1591,6 +1854,7 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         description="Run TRUTHGRAPH historical replay benchmark and 4-baseline comparison.",
     )
     parser.add_argument("--mode", choices=("smoke", "full"), default="smoke")
+    parser.add_argument("--dataset", choices=("github", "wikipedia", "all"), default="github")
     parser.add_argument(
         "--mock",
         action="store_true",
@@ -1602,6 +1866,9 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--split", choices=("all", "dev", "test"), default="all")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--replay-dataset", type=Path, default=DEFAULT_REPLAY_PATH)
+    parser.add_argument(
+        "--wikipedia-dataset", type=Path, default=DEFAULT_WIKIPEDIA_REPLAY_PATH
+    )
     parser.add_argument("--claim-suite", type=Path, default=DEFAULT_CLAIM_SUITE_PATH)
     parser.add_argument("--bootstrap-resamples", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=42)
@@ -1614,9 +1881,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         report = run_benchmark(
             mode=args.mode,
             mock=args.mock,
+            dataset=args.dataset,
             split_filter=args.split,
             output_dir=args.output_dir,
             replay_dataset_path=args.replay_dataset,
+            wikipedia_dataset_path=args.wikipedia_dataset,
             claim_suite_path=args.claim_suite,
             n_resamples=args.bootstrap_resamples,
             seed=args.seed,

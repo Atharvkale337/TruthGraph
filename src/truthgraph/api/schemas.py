@@ -5,7 +5,9 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from truthgraph.connectors.wikipedia import validate_wikipedia_page_title
 
 _GITHUB_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
@@ -27,26 +29,29 @@ def _strip_optional(value: str | None) -> str | None:
 
 
 class SourceCreateRequest(BaseModel):
-    """Payload to register a versioned GitHub documentation source."""
+    """Payload to register a versioned GitHub documentation or Wikipedia source."""
 
     model_config = ConfigDict(extra="forbid")
 
-    connector_type: Literal["github_docs"] = "github_docs"
-    external_key: str = Field(min_length=3, max_length=255)
+    connector_type: Literal["github_docs", "wikipedia"] = "github_docs"
+    external_key: str = Field(min_length=1, max_length=256)
     display_name: str = Field(min_length=1, max_length=255)
     sync_interval_minutes: int = Field(default=60, ge=1, le=10080)
     config_json: dict[str, Any] = Field(default_factory=dict)
 
-    @field_validator("external_key")
-    @classmethod
-    def _validate_external_key(cls, value: str) -> str:
-        cleaned = _strip_required(value)
-        if not _GITHUB_REPO_RE.match(cleaned):
-            raise ValueError("external_key must be in 'owner/repo' format")
-        owner, repo = cleaned.split("/", 1)
-        if owner in (".", "..") or repo in (".", ".."):
-            raise ValueError("external_key must not use '.' or '..' path segments")
-        return cleaned
+    @model_validator(mode="after")
+    def _validate_external_key(self) -> SourceCreateRequest:
+        if self.connector_type == "github_docs":
+            cleaned = _strip_required(self.external_key)
+            if len(cleaned) < 3 or len(cleaned) > 255 or not _GITHUB_REPO_RE.match(cleaned):
+                raise ValueError("external_key must be in 'owner/repo' format")
+            owner, repo = cleaned.split("/", 1)
+            if owner in (".", "..") or repo in (".", ".."):
+                raise ValueError("external_key must not use '.' or '..' path segments")
+            self.external_key = cleaned
+        else:
+            self.external_key = validate_wikipedia_page_title(self.external_key)
+        return self
 
     @field_validator("display_name")
     @classmethod

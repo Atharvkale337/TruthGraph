@@ -1,3 +1,51 @@
+export type ConnectorType = "github_docs" | "wikipedia";
+
+export interface SourceCreateRequest {
+  connector_type: ConnectorType;
+  external_key: string;
+  display_name: string;
+  sync_interval_minutes?: number;
+  config_json?: Record<string, unknown>;
+}
+
+export interface SourceResponse {
+  id: string;
+  connector_type: string;
+  external_key: string;
+  display_name: string;
+  sync_interval_minutes: number;
+  config_json: Record<string, unknown>;
+  last_synced_at: string | null;
+  latest_snapshot_id: string | null;
+  latest_snapshot_version: string | null;
+  latest_impact_status: string | null;
+}
+
+export interface ImpactSummaryResponse {
+  snapshot_id: string;
+  candidates_checked: number;
+  skipped_valid: number;
+  auto_repaired: number;
+  needs_review: number;
+  stale_drafts: number;
+  nli_calls: number;
+  llm_calls: number;
+}
+
+export interface SyncSourceResponse {
+  source_id: string;
+  snapshot_id: string | null;
+  status: string;
+  diffs_created: number;
+  impact: ImpactSummaryResponse | null;
+}
+
+export interface AskRequest {
+  question: string;
+  source_ids?: string[] | null;
+  as_of_version?: string | null;
+}
+
 export interface ConflictingSection {
   section_id: string;
   section_key: string;
@@ -189,14 +237,44 @@ export interface BaselineSummary {
   };
 }
 
+export interface DatasetBaselineBreakdown {
+  cases_evaluated: number;
+  t1_stale_detection: BaselineSummary["t1_stale_detection"];
+  repair: BaselineSummary["repair"];
+}
+
+export interface ChangeClassifierEval {
+  total: number;
+  tp: number;
+  fp: number;
+  tn: number;
+  fn: number;
+  accuracy: number;
+  precision: number;
+  recall: number;
+  f1: number;
+  positive_label: string;
+  historical_classifier_calls: number;
+  current_state_classifier_calls: number;
+  errors: Array<{
+    id: string;
+    gold: string;
+    predicted: string | null;
+  }>;
+}
+
 export interface BenchmarkReport {
   schema_version: string;
   run_id: string;
   generated_at: string;
   mode: string;
   mock: boolean;
+  dataset?: string;
   split_filter: string;
   dataset_summary: {
+    dataset?: string;
+    datasets_included?: string[];
+    categories?: string[];
     replay_cases_total: number;
     replay_cases_evaluated: number;
     dev_cases_total: number;
@@ -261,6 +339,8 @@ export interface BenchmarkReport {
   };
   baselines: Record<string, BaselineSummary>;
   case_results: Record<string, unknown[]>;
+  dataset_breakdown?: Record<string, Record<string, DatasetBaselineBreakdown>>;
+  change_classifier_eval?: ChangeClassifierEval;
 }
 
 export class ApiError extends Error {
@@ -293,6 +373,47 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     throw new ApiError(response.status, await parseErrorDetail(response));
   }
   return (await response.json()) as T;
+}
+
+export function fetchSources(signal?: AbortSignal): Promise<SourceResponse[]> {
+  return requestJson<SourceResponse[]>(
+    "/api/sources",
+    signal ? { signal } : undefined
+  );
+}
+
+export function createSource(
+  payload: SourceCreateRequest
+): Promise<SourceResponse> {
+  return requestJson<SourceResponse>("/api/sources", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function syncSource(
+  sourceId: string,
+  versionId?: string
+): Promise<SyncSourceResponse> {
+  const trimmedVersion = versionId?.trim();
+  const body = trimmedVersion ? { version_id: trimmedVersion } : {};
+  return requestJson<SyncSourceResponse>(
+    `/api/sources/${encodeURIComponent(sourceId)}/sync`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }
+  );
+}
+
+export function askVerified(payload: AskRequest): Promise<AnswerResponse> {
+  return requestJson<AnswerResponse>("/api/ask", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
 }
 
 export function fetchDriftInbox(

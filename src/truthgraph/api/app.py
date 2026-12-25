@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from truthgraph.config import Settings, get_settings
 from truthgraph.connectors.base import SourceConnector
 from truthgraph.connectors.github_docs import GitHubDocsConnector
+from truthgraph.connectors.wikipedia import WikipediaConnector
 from truthgraph.db.models import Source
 from truthgraph.db.session import get_session_factory
 from truthgraph.llm.client import GeminiLLMClient, LLMClient, OllamaLLMClient, OpenAILLMClient
@@ -60,6 +61,11 @@ def build_default_verifier(settings: Settings | None = None) -> NLIVerifier:
 
 def build_default_connector(source: Source, settings: Settings | None = None) -> SourceConnector:
     """Construct a SourceConnector for a registered Source."""
+    if source.connector_type == "wikipedia":
+        return WikipediaConnector(
+            page_title=source.external_key,
+            external_key=source.external_key,
+        )
     if source.connector_type != "github_docs":
         raise ValueError(f"Unsupported connector_type: {source.connector_type!r}")
     cfg = settings or get_settings()

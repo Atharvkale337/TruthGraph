@@ -7,7 +7,9 @@ import type {
   BenchmarkReport,
   DriftInboxItem,
   DriftInboxResponse,
+  SourceResponse,
   SyncHealthResponse,
+  SyncSourceResponse,
 } from "../api/client";
 
 const HEALTH_OK: SyncHealthResponse = {
@@ -507,11 +509,42 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+const SAMPLE_SOURCES: SourceResponse[] = [
+  {
+    id: "src-1",
+    connector_type: "github_docs",
+    external_key: "pydantic/pydantic",
+    display_name: "Pydantic docs",
+    sync_interval_minutes: 60,
+    config_json: { docs_path: "docs" },
+    last_synced_at: "2026-12-24T12:00:00Z",
+    latest_snapshot_id: "snap-v210",
+    latest_snapshot_version: "v2.10.0",
+    latest_impact_status: "completed",
+  },
+  {
+    id: "src-wiki-1",
+    connector_type: "wikipedia",
+    external_key: "Nvidia",
+    display_name: "Nvidia (Wikipedia)",
+    sync_interval_minutes: 60,
+    config_json: {},
+    last_synced_at: "2026-12-24T11:30:00Z",
+    latest_snapshot_id: "snap-wiki-1",
+    latest_snapshot_version: "126400102",
+    latest_impact_status: "pending",
+  },
+];
+
 function mockFetchRoutes(handlers: {
   health?: () => Response | Promise<Response>;
   inbox?: (url: URL, init?: RequestInit) => Response | Promise<Response>;
   benchmarks?: () => Response | Promise<Response>;
   action?: (url: URL, init?: RequestInit) => Response | Promise<Response>;
+  sources?: () => Response | Promise<Response>;
+  createSource?: (init?: RequestInit) => Response | Promise<Response>;
+  syncSource?: (url: URL, init?: RequestInit) => Response | Promise<Response>;
+  ask?: (init?: RequestInit) => Response | Promise<Response>;
 }) {
   const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const rawUrl = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
@@ -528,6 +561,41 @@ function mockFetchRoutes(handlers: {
     }
     if (url.pathname === "/api/benchmarks/latest") {
       return handlers.benchmarks ? handlers.benchmarks() : jsonResponse(SAMPLE_BENCHMARK);
+    }
+    if (method === "GET" && url.pathname === "/api/sources") {
+      return handlers.sources ? handlers.sources() : jsonResponse([]);
+    }
+    if (method === "POST" && url.pathname === "/api/sources") {
+      return handlers.createSource
+        ? handlers.createSource(init)
+        : jsonResponse(SAMPLE_SOURCES[0], 201);
+    }
+    if (method === "POST" && /^\/api\/sources\/[^/]+\/sync$/.test(url.pathname)) {
+      return handlers.syncSource
+        ? handlers.syncSource(url, init)
+        : jsonResponse(
+            {
+              source_id: "src-1",
+              snapshot_id: "snap-v211",
+              status: "synced",
+              diffs_created: 2,
+              impact: {
+                snapshot_id: "snap-v211",
+                candidates_checked: 3,
+                skipped_valid: 1,
+                auto_repaired: 1,
+                needs_review: 1,
+                stale_drafts: 0,
+                nli_calls: 6,
+                llm_calls: 2,
+              },
+            } satisfies SyncSourceResponse
+          );
+    }
+    if (method === "POST" && url.pathname === "/api/ask") {
+      return handlers.ask
+        ? handlers.ask(init)
+        : jsonResponse(makeAnswerResponse("ans-ask-1", "verified", "Use @field_validator."));
     }
     if (method === "POST" && url.pathname.startsWith("/api/answers/")) {
       if (handlers.action) return handlers.action(url, init);
@@ -915,5 +983,299 @@ describe("TruthGraph Dashboard", () => {
     expect(left + width).toBeLessThanOrEqual(100);
     expect(left).toBe(99);
     expect(width).toBe(1);
+  });
+
+  it("lists GitHub and Wikipedia sources, creates a Wikipedia source, and triggers sync", async () => {
+    const user = userEvent.setup();
+    let sourcesList = [...SAMPLE_SOURCES];
+    let createdPayload: Record<string, unknown> | null = null;
+    let syncedUrl: string | null = null;
+
+    mockFetchRoutes({
+      sources: () => jsonResponse(sourcesList),
+      createSource: (init) => {
+        createdPayload = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        const added: SourceResponse = {
+          id: "src-wiki-2",
+          connector_type: String(createdPayload.connector_type),
+          external_key: String(createdPayload.external_key),
+          display_name: String(createdPayload.display_name),
+          sync_interval_minutes: 60,
+          config_json: {},
+          last_synced_at: null,
+          latest_snapshot_id: null,
+          latest_snapshot_version: null,
+          latest_impact_status: null,
+        };
+        sourcesList = [...sourcesList, added];
+        return jsonResponse(added, 201);
+      },
+      syncSource: (url) => {
+        syncedUrl = url.pathname;
+        return jsonResponse({
+          source_id: "src-1",
+          snapshot_id: "snap-v211",
+          status: "synced",
+          diffs_created: 3,
+          impact: {
+            snapshot_id: "snap-v211",
+            candidates_checked: 4,
+            skipped_valid: 1,
+            auto_repaired: 2,
+            needs_review: 1,
+            stale_drafts: 0,
+            nli_calls: 9,
+            llm_calls: 3,
+          },
+        } satisfies SyncSourceResponse);
+      },
+    });
+
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Sources" }));
+
+    const table = await screen.findByRole("table", { name: "Tracked sources" });
+    expect(within(table).getByText("pydantic/pydantic")).toBeInTheDocument();
+    expect(within(table).getByText("GitHub docs")).toBeInTheDocument();
+    expect(within(table).getByText("v2.10.0")).toBeInTheDocument();
+    expect(within(table).getByText("Completed")).toBeInTheDocument();
+    expect(within(table).getByText("2026-12-24 12:00 UTC")).toBeInTheDocument();
+    expect(within(table).getByText("Nvidia")).toBeInTheDocument();
+    expect(within(table).getByText("Wikipedia")).toBeInTheDocument();
+    expect(within(table).getByText("126400102")).toBeInTheDocument();
+    expect(within(table).getByText("Pending")).toBeInTheDocument();
+
+    // Register a new Wikipedia source
+    await user.selectOptions(screen.getByLabelText("Connector type"), "wikipedia");
+    await user.type(screen.getByLabelText("Page title"), "OpenAI");
+    await user.type(screen.getByLabelText("Display name"), "OpenAI (Wikipedia)");
+    await user.click(screen.getByRole("button", { name: "Add source" }));
+
+    await waitFor(() => {
+      expect(createdPayload).toEqual({
+        connector_type: "wikipedia",
+        external_key: "OpenAI",
+        display_name: "OpenAI (Wikipedia)",
+      });
+    });
+    expect(await within(table).findByText("OpenAI")).toBeInTheDocument();
+    expect(within(table).getByText("Never")).toBeInTheDocument();
+
+    // Trigger sync on Pydantic docs
+    const pydanticRow = within(table).getByText("pydantic/pydantic").closest("tr")!;
+    await user.click(within(pydanticRow).getByRole("button", { name: "Sync now" }));
+
+    await waitFor(() => {
+      expect(syncedUrl).toBe("/api/sources/src-1/sync");
+    });
+    expect(
+      await within(pydanticRow).findByText(/synced · 3 diffs created · 4 checked · 2 auto-repaired · 1 needs review/i)
+    ).toBeInTheDocument();
+  });
+
+  it("submits Verified ask with source filter and as_of_version and renders claim breakdown", async () => {
+    const user = userEvent.setup();
+    let askPayload: Record<string, unknown> | null = null;
+    const askResponse: AnswerResponse = {
+      id: "ans-ask-42",
+      artifact_type: "qa",
+      question: "What decorator validates Pydantic fields?",
+      temporal_intent: "as_of_version",
+      as_of_version_id: "v2.10.0",
+      answer_text: "Use @field_validator for field-level checks in Pydantic v2.10.0.",
+      status: "needs_review",
+      is_auto_repaired: false,
+      parent_answer_id: null,
+      suppressed_snapshot_id: null,
+      source_versions: ["v2.10.0"],
+      claims: [
+        {
+          claim_index: 0,
+          claim_text: "Use @field_validator for field-level checks.",
+          claim_type: "code_assertion",
+          entities: ["@field_validator"],
+          verification_status: "supported",
+          nli_score: 0.942,
+          evidence: [
+            {
+              section_id: "sec-1",
+              section_key: "docs/concepts/validators.md#field-validators",
+              section_title: "Field validators",
+              source_id: "src-1",
+              source_external_key: "pydantic/pydantic",
+              source_version: "v2.10.0",
+              relation: "verified_support",
+              nli_label: "entailment",
+              nli_score: 0.942,
+              verifier_model: "deberta-v3",
+            },
+          ],
+          conflicting_section_ids: [],
+        },
+        {
+          claim_index: 1,
+          claim_text: "Legacy @validator supports async mode.",
+          claim_type: "behavioral",
+          entities: ["@validator"],
+          verification_status: "contradicted",
+          nli_score: 0.881,
+          evidence: [
+            {
+              section_id: "sec-2",
+              section_key: "docs/concepts/validators.md#legacy",
+              section_title: "Legacy validators",
+              source_id: "src-1",
+              source_external_key: "pydantic/pydantic",
+              source_version: "v2.10.0",
+              relation: "check_contradiction",
+              nli_label: "contradiction",
+              nli_score: 0.881,
+              verifier_model: "deberta-v3",
+            },
+          ],
+          conflicting_section_ids: ["sec-2"],
+        },
+        {
+          claim_index: 2,
+          claim_text: "Pydantic offers built-in GraphQL caching.",
+          claim_type: "feature",
+          entities: ["GraphQL"],
+          verification_status: "unsupported",
+          nli_score: 0.12,
+          evidence: [],
+          conflicting_section_ids: [],
+        },
+        {
+          claim_index: 3,
+          claim_text: "Strict mode defaults vary by adapter.",
+          claim_type: "general",
+          entities: ["strict"],
+          verification_status: "uncertain",
+          nli_score: 0.514,
+          evidence: [],
+          conflicting_section_ids: [],
+        },
+      ],
+      created_at: "2026-12-24T12:10:00Z",
+      updated_at: "2026-12-24T12:10:00Z",
+    };
+
+    mockFetchRoutes({
+      sources: () => jsonResponse(SAMPLE_SOURCES),
+      ask: (init) => {
+        askPayload = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return jsonResponse(askResponse);
+      },
+    });
+
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Verified ask" }));
+
+    await user.type(
+      await screen.findByLabelText("Question"),
+      "What decorator validates Pydantic fields?"
+    );
+    await user.selectOptions(screen.getByLabelText("Source filter (optional)"), "src-1");
+    await user.type(screen.getByLabelText("As-of version (optional)"), "v2.10.0");
+    await user.click(screen.getByRole("button", { name: "Ask verified" }));
+
+    await waitFor(() => {
+      expect(askPayload).toEqual({
+        question: "What decorator validates Pydantic fields?",
+        source_ids: ["src-1"],
+        as_of_version: "v2.10.0",
+      });
+    });
+
+    expect(
+      await screen.findByText("Use @field_validator for field-level checks in Pydantic v2.10.0.")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Needs review")).toBeInTheDocument();
+
+    const claimsTable = screen.getByRole("table", { name: "Claim verification breakdown" });
+    expect(within(claimsTable).getByText("code_assertion")).toBeInTheDocument();
+    expect(within(claimsTable).getByText("Supported")).toBeInTheDocument();
+    expect(within(claimsTable).getByText("0.942")).toBeInTheDocument();
+    expect(
+      within(claimsTable).getByText("docs/concepts/validators.md#field-validators")
+    ).toBeInTheDocument();
+    expect(within(claimsTable).getByText("Contradicted")).toBeInTheDocument();
+    expect(within(claimsTable).getByText("0.881")).toBeInTheDocument();
+    expect(
+      within(claimsTable).getByText("docs/concepts/validators.md#legacy")
+    ).toBeInTheDocument();
+    expect(within(claimsTable).getByText("Unsupported")).toBeInTheDocument();
+    expect(within(claimsTable).getByText("0.120")).toBeInTheDocument();
+    expect(within(claimsTable).getByText("Uncertain")).toBeInTheDocument();
+    expect(within(claimsTable).getByText("0.514")).toBeInTheDocument();
+  });
+
+  it("renders dataset_breakdown and change_classifier_eval in Benchmark Scorecard when present", async () => {
+    const user = userEvent.setup();
+    const multiDomainReport: BenchmarkReport = {
+      ...SAMPLE_BENCHMARK,
+      dataset: "all",
+      dataset_breakdown: {
+        github: {
+          truthgraph_full: {
+            cases_evaluated: 12,
+            t1_stale_detection: SAMPLE_BENCHMARK.baselines.truthgraph_full.t1_stale_detection,
+            repair: SAMPLE_BENCHMARK.baselines.truthgraph_full.repair,
+          },
+        },
+        wikipedia: {
+          truthgraph_full: {
+            cases_evaluated: 10,
+            t1_stale_detection: {
+              ...SAMPLE_BENCHMARK.baselines.truthgraph_full.t1_stale_detection,
+              precision: 0.9,
+              recall: 0.9,
+              f1: 0.9,
+              noise_false_positive_rate_pct: 0.0,
+            },
+            repair: {
+              ...SAMPLE_BENCHMARK.baselines.truthgraph_full.repair,
+              post_repair_correctness_pct: 90.0,
+            },
+          },
+        },
+      },
+      change_classifier_eval: {
+        total: 6,
+        tp: 3,
+        fp: 0,
+        tn: 3,
+        fn: 0,
+        accuracy: 1.0,
+        precision: 1.0,
+        recall: 1.0,
+        f1: 1.0,
+        positive_label: "correction",
+        historical_classifier_calls: 6,
+        current_state_classifier_calls: 0,
+        errors: [],
+      },
+    };
+
+    mockFetchRoutes({ benchmarks: () => jsonResponse(multiDomainReport) });
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: "Benchmark scorecard" }));
+
+    const breakdownTable = await screen.findByRole("table", { name: "Dataset breakdown" });
+    const githubRow = within(breakdownTable).getByText("GitHub docs").closest("tr")!;
+    const wikiRow = within(breakdownTable).getByText("Wikipedia").closest("tr")!;
+
+    expect(within(githubRow).getAllByRole("cell")[0]).toHaveTextContent("12");
+    expect(within(githubRow).getAllByRole("cell")[3]).toHaveTextContent("1.000");
+    expect(within(githubRow).getAllByRole("cell")[5]).toHaveTextContent("100.0%");
+    expect(within(wikiRow).getAllByRole("cell")[0]).toHaveTextContent("10");
+    expect(within(wikiRow).getAllByRole("cell")[3]).toHaveTextContent("0.900");
+    expect(within(wikiRow).getAllByRole("cell")[5]).toHaveTextContent("90.0%");
+
+    expect(screen.getByRole("heading", { name: "Change classifier" })).toBeInTheDocument();
+    expect(screen.getByText("current_state LLM calls").nextElementSibling).toHaveTextContent("0");
+    expect(screen.getByText("Historical LLM calls").nextElementSibling).toHaveTextContent("6");
+    expect(screen.getByText("3 / 0 / 3 / 0")).toBeInTheDocument();
   });
 });

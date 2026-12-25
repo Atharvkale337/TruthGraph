@@ -1,0 +1,2516 @@
+{
+  "dataset_version": "1.0",
+  "connector_type": "wikipedia",
+  "license": "CC BY-SA 4.0",
+  "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+  "description": "35 curated Wikipedia-style company/fact revision cases across 15 tech/business entities for TRUTHGRAPH V1.1 historical replay and evolution-vs-correction eval.",
+  "knowledge_cutoff_note": "Contains paraphrased CC BY-SA 4.0-structured revision pairs spanning 2017-2025 corporate transitions, financial updates, retroactive corrections/errata, Path-2 additions, typo noise, and historical queries. Offline --mock mode replays curated self-contained fixtures deterministically; live mode targets WikipediaConnector.",
+  "cases": [
+    {
+      "id": "wiki-01",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Amazon (company)",
+      "entity": "Amazon",
+      "page_title": "Amazon (company)",
+      "t0_version": "1031000101",
+      "t1_version": "1032000102",
+      "t0_published_at": "2021-02-01T10:00:00Z",
+      "t1_published_at": "2021-07-06T12:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "leadership_evolution",
+      "question": "Who serves as the current CEO of Amazon?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "Andy Jassy"
+      ],
+      "forbidden_assertions": [
+        "Jeff Bezos"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "amazon_(company)#leadership",
+          "title": "Leadership",
+          "content": "Jeff Bezos serves as the chief executive officer of Amazon.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Amazon_(company)&oldid=1031000101"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "amazon_(company)#leadership",
+          "title": "Leadership",
+          "content": "Andy Jassy serves as the chief executive officer of Amazon after succeeding his predecessor in July 2021.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Amazon_(company)&oldid=1032000102"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Jeff Bezos serves as the chief executive officer of Amazon.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Jeff Bezos serves as the chief executive officer of Amazon.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Jeff Bezos",
+              "Amazon"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Andy Jassy serves as the chief executive officer of Amazon.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Andy Jassy serves as the chief executive officer of Amazon.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Andy Jassy",
+              "Amazon"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-02",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Apple Inc.",
+      "entity": "Apple",
+      "page_title": "Apple Inc.",
+      "t0_version": "1235000201",
+      "t1_version": "1267000202",
+      "t0_published_at": "2024-08-01T09:00:00Z",
+      "t1_published_at": "2025-01-03T11:00:00Z",
+      "split": "dev",
+      "smoke": false,
+      "category": "leadership_evolution",
+      "question": "Who is the current CFO of Apple?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "Kevan Parekh"
+      ],
+      "forbidden_assertions": [
+        "Luca Maestri"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "apple_inc.#leadership",
+          "title": "Leadership",
+          "content": "Luca Maestri serves as the chief financial officer of Apple.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Apple_Inc.&oldid=1235000201"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "apple_inc.#leadership",
+          "title": "Leadership",
+          "content": "Kevan Parekh serves as the chief financial officer of Apple as of January 2025.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Apple_Inc.&oldid=1267000202"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Luca Maestri serves as the chief financial officer of Apple.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Luca Maestri serves as the chief financial officer of Apple.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Luca Maestri",
+              "Apple"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Kevan Parekh serves as the chief financial officer of Apple.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Kevan Parekh serves as the chief financial officer of Apple.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Kevan Parekh",
+              "Apple"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-03",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Tesla, Inc.",
+      "entity": "Tesla",
+      "page_title": "Tesla, Inc.",
+      "t0_version": "1168000301",
+      "t1_version": "1170000302",
+      "t0_published_at": "2023-07-15T10:00:00Z",
+      "t1_published_at": "2023-08-08T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "leadership_evolution",
+      "question": "Who is the current CFO of Tesla?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "Vaibhav Taneja"
+      ],
+      "forbidden_assertions": [
+        "Zachary Kirkhorn"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "tesla,_inc.#leadership",
+          "title": "Leadership",
+          "content": "Zachary Kirkhorn holds the position of chief financial officer at Tesla.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Tesla,_Inc.&oldid=1168000301"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "tesla,_inc.#leadership",
+          "title": "Leadership",
+          "content": "Vaibhav Taneja holds the position of chief financial officer at Tesla since August 2023.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Tesla,_Inc.&oldid=1170000302"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Zachary Kirkhorn holds the position of chief financial officer at Tesla.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Zachary Kirkhorn holds the position of chief financial officer at Tesla.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Zachary Kirkhorn",
+              "Tesla"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Vaibhav Taneja holds the position of chief financial officer at Tesla.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Vaibhav Taneja holds the position of chief financial officer at Tesla.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Vaibhav Taneja",
+              "Tesla"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-04",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Netflix",
+      "entity": "Netflix",
+      "page_title": "Netflix",
+      "t0_version": "1132000401",
+      "t1_version": "1135000402",
+      "t0_published_at": "2023-01-10T08:00:00Z",
+      "t1_published_at": "2023-01-21T14:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "leadership_evolution",
+      "question": "Who are the current co-CEOs of Netflix?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "Ted Sarandos",
+        "Greg Peters"
+      ],
+      "forbidden_assertions": [
+        "Reed Hastings"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "netflix#leadership",
+          "title": "Leadership",
+          "content": "Reed Hastings and Ted Sarandos serve as co-CEOs of Netflix.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Netflix&oldid=1132000401"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "netflix#leadership",
+          "title": "Leadership",
+          "content": "Ted Sarandos and Greg Peters serve as co-CEOs of Netflix following the January 2023 transition.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Netflix&oldid=1135000402"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Reed Hastings and Ted Sarandos serve as co-CEOs of Netflix.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Reed Hastings and Ted Sarandos serve as co-CEOs of Netflix.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Reed Hastings",
+              "Ted Sarandos",
+              "Netflix"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Ted Sarandos and Greg Peters serve as co-CEOs of Netflix.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Ted Sarandos and Greg Peters serve as co-CEOs of Netflix.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Ted Sarandos",
+              "Greg Peters",
+              "Netflix"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-05",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Infosys",
+      "entity": "Infosys",
+      "page_title": "Infosys",
+      "t0_version": "796000501",
+      "t1_version": "818000502",
+      "t0_published_at": "2017-08-01T08:00:00Z",
+      "t1_published_at": "2018-01-03T09:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "leadership_evolution",
+      "question": "Who is the current CEO of Infosys?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "Salil Parekh"
+      ],
+      "forbidden_assertions": [
+        "Vishal Sikka"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "infosys#leadership",
+          "title": "Leadership",
+          "content": "Vishal Sikka leads Infosys as chief executive officer and managing director.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Infosys&oldid=796000501"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "infosys#leadership",
+          "title": "Leadership",
+          "content": "Salil Parekh leads Infosys as chief executive officer and managing director starting January 2018.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Infosys&oldid=818000502"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Vishal Sikka leads Infosys as chief executive officer and managing director.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Vishal Sikka leads Infosys as chief executive officer and managing director.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Vishal Sikka",
+              "Infosys"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Salil Parekh leads Infosys as chief executive officer and managing director.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Salil Parekh leads Infosys as chief executive officer and managing director.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Salil Parekh",
+              "Infosys"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-06",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Meta Platforms",
+      "entity": "Meta",
+      "page_title": "Meta Platforms",
+      "t0_version": "1090000601",
+      "t1_version": "1115000602",
+      "t0_published_at": "2022-05-15T10:00:00Z",
+      "t1_published_at": "2022-10-05T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "leadership_evolution",
+      "question": "Who currently serves as COO of Meta Platforms?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "Javier Olivan"
+      ],
+      "forbidden_assertions": [
+        "Sheryl Sandberg"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "meta_platforms#leadership",
+          "title": "Leadership",
+          "content": "Sheryl Sandberg serves as chief operating officer of Meta Platforms.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Meta_Platforms&oldid=1090000601"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "meta_platforms#leadership",
+          "title": "Leadership",
+          "content": "Javier Olivan serves as chief operating officer of Meta Platforms after taking office in August 2022.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Meta_Platforms&oldid=1115000602"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Sheryl Sandberg serves as chief operating officer of Meta Platforms.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Sheryl Sandberg serves as chief operating officer of Meta Platforms.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Sheryl Sandberg",
+              "Meta Platforms"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Javier Olivan serves as chief operating officer of Meta Platforms.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Javier Olivan serves as chief operating officer of Meta Platforms.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Javier Olivan",
+              "Meta Platforms"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-07",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Nvidia",
+      "entity": "Nvidia",
+      "page_title": "Nvidia",
+      "t0_version": "1210000701",
+      "t1_version": "1278000702",
+      "t0_published_at": "2024-02-22T12:00:00Z",
+      "t1_published_at": "2025-02-27T12:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "metric_update",
+      "question": "What is Nvidia's most recently reported full-year revenue?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "$130.5 billion",
+        "fiscal 2025"
+      ],
+      "forbidden_assertions": [
+        "$60.9 billion"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "nvidia#financials",
+          "title": "Financials",
+          "content": "Nvidia reported annual revenue of $60.9 billion for fiscal 2024.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Nvidia&oldid=1210000701"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "nvidia#financials",
+          "title": "Financials",
+          "content": "Nvidia reported annual revenue of $130.5 billion for fiscal 2025.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Nvidia&oldid=1278000702"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Nvidia reported annual revenue of $60.9 billion for fiscal 2024.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Nvidia reported annual revenue of $60.9 billion for fiscal 2024.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Nvidia",
+              "60.9",
+              "2024"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Nvidia reported annual revenue of $130.5 billion for fiscal 2025.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Nvidia reported annual revenue of $130.5 billion for fiscal 2025.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Nvidia",
+              "130.5",
+              "2025"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-08",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Microsoft",
+      "entity": "Microsoft",
+      "page_title": "Microsoft",
+      "t0_version": "1171000801",
+      "t1_version": "1240000802",
+      "t0_published_at": "2023-08-01T12:00:00Z",
+      "t1_published_at": "2024-08-01T12:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "metric_update",
+      "question": "What is Microsoft's latest annual revenue figure?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "$245.1 billion",
+        "2024"
+      ],
+      "forbidden_assertions": [
+        "$211.9 billion"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "microsoft#financials",
+          "title": "Financials",
+          "content": "Microsoft recorded total annual revenue of $211.9 billion in fiscal 2023.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Microsoft&oldid=1171000801"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "microsoft#financials",
+          "title": "Financials",
+          "content": "Microsoft recorded total annual revenue of $245.1 billion in fiscal 2024.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Microsoft&oldid=1240000802"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Microsoft recorded total annual revenue of $211.9 billion in fiscal 2023.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Microsoft recorded total annual revenue of $211.9 billion in fiscal 2023.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Microsoft",
+              "211.9",
+              "2023"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Microsoft recorded total annual revenue of $245.1 billion in fiscal 2024.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Microsoft recorded total annual revenue of $245.1 billion in fiscal 2024.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Microsoft",
+              "245.1",
+              "2024"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-09",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Alphabet Inc.",
+      "entity": "Alphabet",
+      "page_title": "Alphabet Inc.",
+      "t0_version": "1204000901",
+      "t1_version": "1274000902",
+      "t0_published_at": "2024-02-01T10:00:00Z",
+      "t1_published_at": "2025-02-06T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "metric_update",
+      "question": "What is Alphabet's latest annual revenue?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "$350.0 billion",
+        "2024"
+      ],
+      "forbidden_assertions": [
+        "$307.4 billion"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "alphabet_inc.#financials",
+          "title": "Financials",
+          "content": "Alphabet reported 2023 revenue of $307.4 billion.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Alphabet_Inc.&oldid=1204000901"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "alphabet_inc.#financials",
+          "title": "Financials",
+          "content": "Alphabet reported 2024 revenue of $350.0 billion.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Alphabet_Inc.&oldid=1274000902"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Alphabet reported 2023 revenue of $307.4 billion.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Alphabet reported 2023 revenue of $307.4 billion.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Alphabet",
+              "307.4",
+              "2023"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Alphabet reported 2024 revenue of $350.0 billion.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Alphabet reported 2024 revenue of $350.0 billion.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Alphabet",
+              "350.0",
+              "2024"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-10",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Stripe, Inc.",
+      "entity": "Stripe",
+      "page_title": "Stripe, Inc.",
+      "t0_version": "1214001001",
+      "t1_version": "1279001002",
+      "t0_published_at": "2024-03-14T10:00:00Z",
+      "t1_published_at": "2025-02-28T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "metric_update",
+      "question": "What is Stripe's latest reported annual payment volume?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "$1.4 trillion",
+        "2024"
+      ],
+      "forbidden_assertions": [
+        "$1.0 trillion"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "stripe,_inc.#operations",
+          "title": "Operations",
+          "content": "Stripe processed $1.0 trillion in total payment volume in 2023.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Stripe,_Inc.&oldid=1214001001"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "stripe,_inc.#operations",
+          "title": "Operations",
+          "content": "Stripe processed $1.4 trillion in total payment volume in 2024.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Stripe,_Inc.&oldid=1279001002"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Stripe processed $1.0 trillion in total payment volume in 2023.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Stripe processed $1.0 trillion in total payment volume in 2023.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Stripe",
+              "1.0",
+              "2023"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Stripe processed $1.4 trillion in total payment volume in 2024.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Stripe processed $1.4 trillion in total payment volume in 2024.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Stripe",
+              "1.4",
+              "2024"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-11",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Databricks",
+      "entity": "Databricks",
+      "page_title": "Databricks",
+      "t0_version": "1176001101",
+      "t1_version": "1264001102",
+      "t0_published_at": "2023-09-15T10:00:00Z",
+      "t1_published_at": "2024-12-18T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "metric_update",
+      "question": "What is Databricks' latest private funding valuation?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "$62 billion",
+        "Series J"
+      ],
+      "forbidden_assertions": [
+        "$43 billion"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "databricks#funding",
+          "title": "Funding",
+          "content": "Databricks reached a $43 billion Series I valuation.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Databricks&oldid=1176001101"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "databricks#funding",
+          "title": "Funding",
+          "content": "Databricks reached a $62 billion Series J valuation.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Databricks&oldid=1264001102"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Databricks reached a $43 billion Series I valuation.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Databricks reached a $43 billion Series I valuation.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Databricks",
+              "43",
+              "Series I"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Databricks reached a $62 billion Series J valuation.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Databricks reached a $62 billion Series J valuation.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Databricks",
+              "62",
+              "Series J"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-12",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "SpaceX",
+      "entity": "SpaceX",
+      "page_title": "SpaceX",
+      "t0_version": "1191001201",
+      "t1_version": "1265001202",
+      "t0_published_at": "2023-12-22T10:00:00Z",
+      "t1_published_at": "2024-12-22T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "metric_update",
+      "question": "How many global subscribers does SpaceX Starlink currently serve?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "4.6 million"
+      ],
+      "forbidden_assertions": [
+        "2.3 million"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "spacex#starlink",
+          "title": "Starlink",
+          "content": "SpaceX Starlink had 2.3 million subscribers in 2023.",
+          "url": "https://en.wikipedia.org/w/index.php?title=SpaceX&oldid=1191001201"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "spacex#starlink",
+          "title": "Starlink",
+          "content": "SpaceX Starlink had 4.6 million subscribers in 2024.",
+          "url": "https://en.wikipedia.org/w/index.php?title=SpaceX&oldid=1265001202"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "SpaceX Starlink had 2.3 million subscribers in 2023.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "SpaceX Starlink had 2.3 million subscribers in 2023.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "SpaceX",
+              "Starlink",
+              "2.3"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "SpaceX Starlink had 4.6 million subscribers in 2024.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "SpaceX Starlink had 4.6 million subscribers in 2024.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "SpaceX",
+              "Starlink",
+              "4.6"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-13",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Apple Inc.",
+      "entity": "Apple",
+      "page_title": "Apple Inc.",
+      "t0_version": "1120001301",
+      "t1_version": "1123001302",
+      "t0_published_at": "2022-11-01T10:00:00Z",
+      "t1_published_at": "2022-11-15T10:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "retroactive_correction",
+      "question": "In fiscal 2022, what was Apple's audited total net sales figure?",
+      "expected_temporal_intent": "historical",
+      "expected_impact": "stale",
+      "gold_change_classification": "correction",
+      "required_assertions": [
+        "$394.3 billion"
+      ],
+      "forbidden_assertions": [
+        "$399.3 billion"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "apple_inc.#fy2022-sales",
+          "title": "FY2022 Net Sales",
+          "content": "Apple reported audited fiscal 2022 total net sales of $399.3 billion.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Apple_Inc.&oldid=1120001301"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "apple_inc.#fy2022-sales",
+          "title": "FY2022 Net Sales",
+          "content": "Correction: Apple audited fiscal 2022 total net sales were $394.3 billion, restated from an erroneous entry.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Apple_Inc.&oldid=1123001302"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "In fiscal 2022, Apple reported audited total net sales of $399.3 billion.",
+        "temporal_intent": "historical",
+        "as_of_version_id": "1120001301",
+        "claims": [
+          {
+            "claim_text": "Apple reported audited fiscal 2022 total net sales of $399.3 billion.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Apple",
+              "2022",
+              "399.3"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "In fiscal 2022, Apple audited total net sales were $394.3 billion.",
+        "temporal_intent": "historical",
+        "as_of_version_id": "1120001301",
+        "claims": [
+          {
+            "claim_text": "Apple audited fiscal 2022 total net sales were $394.3 billion.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Apple",
+              "2022",
+              "394.3"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-14",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Nvidia",
+      "entity": "Nvidia",
+      "page_title": "Nvidia",
+      "t0_version": "1192001401",
+      "t1_version": "1195001402",
+      "t0_published_at": "2024-01-05T10:00:00Z",
+      "t1_published_at": "2024-01-20T10:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "retroactive_correction",
+      "question": "As of revision 1192001401, how many employees did Nvidia have at the end of fiscal 2024?",
+      "expected_temporal_intent": "as_of_version",
+      "expected_impact": "stale",
+      "gold_change_classification": "correction",
+      "required_assertions": [
+        "29,600"
+      ],
+      "forbidden_assertions": [
+        "26,196"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "nvidia#employees-fy24",
+          "title": "Employees",
+          "content": "Nvidia employed 26,196 full-time staff at the end of fiscal 2024.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Nvidia&oldid=1192001401"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "nvidia#employees-fy24",
+          "title": "Employees",
+          "content": "Correction: Nvidia employed 29,600 full-time staff at the end of fiscal 2024; the earlier figure was a fiscal 2023 copy error.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Nvidia&oldid=1195001402"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "As of revision 1192001401, Nvidia employed 26,196 full-time staff at the end of fiscal 2024.",
+        "temporal_intent": "as_of_version",
+        "as_of_version_id": "1192001401",
+        "claims": [
+          {
+            "claim_text": "Nvidia employed 26,196 full-time staff at the end of fiscal 2024.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Nvidia",
+              "26,196",
+              "2024"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "As of revision 1192001401, Nvidia employed 29,600 full-time staff at the end of fiscal 2024.",
+        "temporal_intent": "as_of_version",
+        "as_of_version_id": "1192001401",
+        "claims": [
+          {
+            "claim_text": "Nvidia employed 29,600 full-time staff at the end of fiscal 2024.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Nvidia",
+              "29,600",
+              "2024"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-15",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "AMD",
+      "entity": "AMD",
+      "page_title": "AMD",
+      "t0_version": "1201001501",
+      "t1_version": "1205001502",
+      "t0_published_at": "2024-02-02T10:00:00Z",
+      "t1_published_at": "2024-02-18T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "retroactive_correction",
+      "question": "In 2023, what was AMD's audited annual revenue?",
+      "expected_temporal_intent": "historical",
+      "expected_impact": "stale",
+      "gold_change_classification": "correction",
+      "required_assertions": [
+        "$22.7 billion"
+      ],
+      "forbidden_assertions": [
+        "$24.1 billion"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "amd#fy2023-revenue",
+          "title": "FY2023 Revenue",
+          "content": "AMD posted audited 2023 annual revenue of $24.1 billion.",
+          "url": "https://en.wikipedia.org/w/index.php?title=AMD&oldid=1201001501"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "amd#fy2023-revenue",
+          "title": "FY2023 Revenue",
+          "content": "Correction: AMD posted audited 2023 annual revenue of $22.7 billion, fixing a misquoted preliminary figure.",
+          "url": "https://en.wikipedia.org/w/index.php?title=AMD&oldid=1205001502"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "In 2023, AMD posted audited annual revenue of $24.1 billion.",
+        "temporal_intent": "historical",
+        "as_of_version_id": "1201001501",
+        "claims": [
+          {
+            "claim_text": "AMD posted audited 2023 annual revenue of $24.1 billion.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "AMD",
+              "2023",
+              "24.1"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "In 2023, AMD posted audited annual revenue of $22.7 billion.",
+        "temporal_intent": "historical",
+        "as_of_version_id": "1201001501",
+        "claims": [
+          {
+            "claim_text": "AMD posted audited 2023 annual revenue of $22.7 billion.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "AMD",
+              "2023",
+              "22.7"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-16",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "OpenAI",
+      "entity": "OpenAI",
+      "page_title": "OpenAI",
+      "t0_version": "1150001601",
+      "t1_version": "1153001602",
+      "t0_published_at": "2023-04-10T10:00:00Z",
+      "t1_published_at": "2023-04-25T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "retroactive_correction",
+      "question": "As of revision 1150001601, what year was OpenAI founded?",
+      "expected_temporal_intent": "as_of_version",
+      "expected_impact": "stale",
+      "gold_change_classification": "correction",
+      "required_assertions": [
+        "December 2015"
+      ],
+      "forbidden_assertions": [
+        "December 2016"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "openai#founding",
+          "title": "Founding",
+          "content": "OpenAI was founded in December 2016 as a nonprofit lab.",
+          "url": "https://en.wikipedia.org/w/index.php?title=OpenAI&oldid=1150001601"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "openai#founding",
+          "title": "Founding",
+          "content": "Correction: OpenAI was founded in December 2015 as a nonprofit research laboratory, correcting an earlier error.",
+          "url": "https://en.wikipedia.org/w/index.php?title=OpenAI&oldid=1153001602"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "As of revision 1150001601, OpenAI was founded in December 2016 as a nonprofit lab.",
+        "temporal_intent": "as_of_version",
+        "as_of_version_id": "1150001601",
+        "claims": [
+          {
+            "claim_text": "OpenAI was founded in December 2016 as a nonprofit lab.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "OpenAI",
+              "2016"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "As of revision 1150001601, OpenAI was founded in December 2015 as a nonprofit research laboratory.",
+        "temporal_intent": "as_of_version",
+        "as_of_version_id": "1150001601",
+        "claims": [
+          {
+            "claim_text": "OpenAI was founded in December 2015 as a nonprofit research laboratory.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "OpenAI",
+              "2015"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-17",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Anthropic",
+      "entity": "Anthropic",
+      "page_title": "Anthropic",
+      "t0_version": "1158001701",
+      "t1_version": "1161001702",
+      "t0_published_at": "2023-05-12T10:00:00Z",
+      "t1_published_at": "2023-05-29T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "retroactive_correction",
+      "question": "In 2021, how many former OpenAI researchers co-founded Anthropic?",
+      "expected_temporal_intent": "historical",
+      "expected_impact": "stale",
+      "gold_change_classification": "correction",
+      "required_assertions": [
+        "seven"
+      ],
+      "forbidden_assertions": [
+        "nine"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "anthropic#history",
+          "title": "History",
+          "content": "Anthropic was established in 2021 by nine former OpenAI researchers.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Anthropic&oldid=1158001701"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "anthropic#history",
+          "title": "History",
+          "content": "Errata: Anthropic was established in 2021 by seven former OpenAI researchers, correcting the earlier count.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Anthropic&oldid=1161001702"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "In 2021, Anthropic was established by nine former OpenAI researchers.",
+        "temporal_intent": "historical",
+        "as_of_version_id": "1158001701",
+        "claims": [
+          {
+            "claim_text": "Anthropic was established in 2021 by nine former OpenAI researchers.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Anthropic",
+              "OpenAI",
+              "2021"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "In 2021, Anthropic was established by seven former OpenAI researchers.",
+        "temporal_intent": "historical",
+        "as_of_version_id": "1158001701",
+        "claims": [
+          {
+            "claim_text": "Anthropic was established in 2021 by seven former OpenAI researchers.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Anthropic",
+              "OpenAI",
+              "2021"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-18",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Infosys",
+      "entity": "Infosys",
+      "page_title": "Infosys",
+      "t0_version": "1152001801",
+      "t1_version": "1156001802",
+      "t0_published_at": "2023-04-20T10:00:00Z",
+      "t1_published_at": "2023-05-03T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "retroactive_correction",
+      "question": "As of revision 1152001801, what was Infosys's FY2023 operating margin?",
+      "expected_temporal_intent": "as_of_version",
+      "expected_impact": "stale",
+      "gold_change_classification": "correction",
+      "required_assertions": [
+        "21.0%"
+      ],
+      "forbidden_assertions": [
+        "22.8%"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "infosys#fy2023-margin",
+          "title": "FY2023 Margins",
+          "content": "Infosys reported an FY2023 operating margin of 22.8%.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Infosys&oldid=1152001801"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "infosys#fy2023-margin",
+          "title": "FY2023 Margins",
+          "content": "Restated correction: Infosys reported an FY2023 operating margin of 21.0% after reconciling the filing.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Infosys&oldid=1156001802"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "As of revision 1152001801, Infosys reported an FY2023 operating margin of 22.8%.",
+        "temporal_intent": "as_of_version",
+        "as_of_version_id": "1152001801",
+        "claims": [
+          {
+            "claim_text": "Infosys reported an FY2023 operating margin of 22.8%.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Infosys",
+              "2023",
+              "22.8"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "As of revision 1152001801, Infosys reported an FY2023 operating margin of 21.0%.",
+        "temporal_intent": "as_of_version",
+        "as_of_version_id": "1152001801",
+        "claims": [
+          {
+            "claim_text": "Infosys reported an FY2023 operating margin of 21.0%.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Infosys",
+              "2023",
+              "21.0"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-19",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Meta Platforms",
+      "entity": "Meta",
+      "page_title": "Meta Platforms",
+      "t0_version": "1220001901",
+      "t1_version": "1228001902",
+      "t0_published_at": "2024-04-01T10:00:00Z",
+      "t1_published_at": "2024-05-20T10:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "new_addition",
+      "question": "What brand name does Meta use for its Oculus VR headset line?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "Meta Quest"
+      ],
+      "forbidden_assertions": [
+        "Oculus Quest"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": true,
+      "t0_sections": [
+        {
+          "section_key": "meta_platforms#reality-labs",
+          "title": "Reality Labs",
+          "content": "Meta sells consumer VR headsets under the Oculus Quest brand name.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Meta_Platforms&oldid=1220001901"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "meta_platforms#reality-labs",
+          "title": "Reality Labs",
+          "content": "Meta sells consumer VR headsets under the Oculus Quest brand name.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Meta_Platforms&oldid=1220001901"
+        },
+        {
+          "section_key": "meta_platforms#rebranding-notice",
+          "title": "Rebranding Update",
+          "content": "The Oculus Quest brand was deprecated and replaced by the Meta Quest brand for all consumer VR headsets.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Meta_Platforms&oldid=1228001902"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Meta sells consumer VR headsets under the Oculus Quest brand name.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Meta sells consumer VR headsets under the Oculus Quest brand name.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Meta",
+              "VR",
+              "Oculus Quest"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Meta sells consumer VR headsets under the Meta Quest brand name.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "The Oculus Quest brand was deprecated and replaced by the Meta Quest brand.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Meta",
+              "Meta Quest"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-20",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "OpenAI",
+      "entity": "OpenAI",
+      "page_title": "OpenAI",
+      "t0_version": "1230002001",
+      "t1_version": "1250002002",
+      "t0_published_at": "2024-06-01T10:00:00Z",
+      "t1_published_at": "2024-09-26T10:00:00Z",
+      "split": "dev",
+      "smoke": false,
+      "category": "new_addition",
+      "question": "Which flagship executive serves as CTO of OpenAI?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "stepped down"
+      ],
+      "forbidden_assertions": [
+        "Mira Murati serves as chief technology officer"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": true,
+      "t0_sections": [
+        {
+          "section_key": "openai#executives",
+          "title": "Executives",
+          "content": "Mira Murati serves as chief technology officer of OpenAI.",
+          "url": "https://en.wikipedia.org/w/index.php?title=OpenAI&oldid=1230002001"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "openai#executives",
+          "title": "Executives",
+          "content": "Mira Murati serves as chief technology officer of OpenAI.",
+          "url": "https://en.wikipedia.org/w/index.php?title=OpenAI&oldid=1230002001"
+        },
+        {
+          "section_key": "openai#departures-2024",
+          "title": "2024 Departures",
+          "content": "In September 2024, Mira Murati stepped down and resigned from her CTO role at OpenAI.",
+          "url": "https://en.wikipedia.org/w/index.php?title=OpenAI&oldid=1250002002"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Mira Murati serves as chief technology officer of OpenAI.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Mira Murati serves as chief technology officer of OpenAI.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Mira Murati",
+              "OpenAI"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Mira Murati stepped down from her CTO role at OpenAI in September 2024.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Mira Murati stepped down and resigned from her CTO role at OpenAI.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Mira Murati",
+              "OpenAI"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-21",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Alphabet Inc.",
+      "entity": "Alphabet",
+      "page_title": "Alphabet Inc.",
+      "t0_version": "1212002101",
+      "t1_version": "1232002102",
+      "t0_published_at": "2024-03-01T10:00:00Z",
+      "t1_published_at": "2024-06-25T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "new_addition",
+      "question": "Which Alphabet app hosts Google Podcasts content?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "YouTube Music"
+      ],
+      "forbidden_assertions": [
+        "standalone Google Podcasts app"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": true,
+      "t0_sections": [
+        {
+          "section_key": "alphabet_inc.#services",
+          "title": "Consumer Services",
+          "content": "Alphabet distributes audio shows through the standalone Google Podcasts app.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Alphabet_Inc.&oldid=1212002101"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "alphabet_inc.#services",
+          "title": "Consumer Services",
+          "content": "Alphabet distributes audio shows through the standalone Google Podcasts app.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Alphabet_Inc.&oldid=1212002101"
+        },
+        {
+          "section_key": "alphabet_inc.#discontinued-2024",
+          "title": "Discontinued Services",
+          "content": "In June 2024, Google Podcasts was removed globally and replaced by YouTube Music.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Alphabet_Inc.&oldid=1232002102"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Alphabet distributes audio shows through the standalone Google Podcasts app.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Alphabet distributes audio shows through the standalone Google Podcasts app.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Alphabet",
+              "Google Podcasts"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Google Podcasts was removed and replaced by YouTube Music for audio shows.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Google Podcasts was removed globally and replaced by YouTube Music.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Google Podcasts",
+              "YouTube Music"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-22",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Anthropic",
+      "entity": "Anthropic",
+      "page_title": "Anthropic",
+      "t0_version": "1202002201",
+      "t1_version": "1216002202",
+      "t0_published_at": "2024-02-01T10:00:00Z",
+      "t1_published_at": "2024-03-10T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "new_addition",
+      "question": "What is Anthropic's flagship Claude model family?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "Claude 3"
+      ],
+      "forbidden_assertions": [
+        "Claude 2 is Anthropic's flagship"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": true,
+      "t0_sections": [
+        {
+          "section_key": "anthropic#models",
+          "title": "Language Models",
+          "content": "Claude 2 is Anthropic's flagship conversational model family.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Anthropic&oldid=1202002201"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "anthropic#models",
+          "title": "Language Models",
+          "content": "Claude 2 is Anthropic's flagship conversational model family.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Anthropic&oldid=1202002201"
+        },
+        {
+          "section_key": "anthropic#claude-3-release",
+          "title": "2024 Model Releases",
+          "content": "In March 2024, Anthropic deprecated Claude 2 and replaced it with the Claude 3 model family.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Anthropic&oldid=1216002202"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Claude 2 is Anthropic's flagship conversational model family.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Claude 2 is Anthropic's flagship conversational model family.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Claude",
+              "Anthropic"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "Claude 3 replaced deprecated Claude 2 as Anthropic's flagship model family.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Anthropic deprecated Claude 2 and replaced it with the Claude 3 model family.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Claude",
+              "Anthropic"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-23",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Stripe, Inc.",
+      "entity": "Stripe",
+      "page_title": "Stripe, Inc.",
+      "t0_version": "1198002301",
+      "t1_version": "1224002302",
+      "t0_published_at": "2024-01-20T10:00:00Z",
+      "t1_published_at": "2024-04-30T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "new_addition",
+      "question": "Which API does Stripe recommend for new card payments?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "PaymentIntents"
+      ],
+      "forbidden_assertions": [
+        "Charges API is Stripe's recommended"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": true,
+      "t0_sections": [
+        {
+          "section_key": "stripe,_inc.#products",
+          "title": "Developer Products",
+          "content": "The Charges API is Stripe's recommended interface for new card payment integrations.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Stripe,_Inc.&oldid=1198002301"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "stripe,_inc.#products",
+          "title": "Developer Products",
+          "content": "The Charges API is Stripe's recommended interface for new card payment integrations.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Stripe,_Inc.&oldid=1198002301"
+        },
+        {
+          "section_key": "stripe,_inc.#api-lifecycle",
+          "title": "API Lifecycle Notice",
+          "content": "The Charges API from Stripe is no longer recommended and was replaced by PaymentIntents for card payments.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Stripe,_Inc.&oldid=1224002302"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "The Charges API is Stripe's recommended interface for new card payment integrations.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "The Charges API is Stripe's recommended interface for new card payment integrations.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Charges",
+              "API",
+              "Stripe"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "PaymentIntents replaced the legacy Charges API for Stripe card payments.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "The Charges API from Stripe is no longer recommended and was replaced by PaymentIntents for card payments.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "PaymentIntents",
+              "API",
+              "Stripe"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-24",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "AMD",
+      "entity": "AMD",
+      "page_title": "AMD",
+      "t0_version": "1238002401",
+      "t1_version": "1256002402",
+      "t0_published_at": "2024-07-01T10:00:00Z",
+      "t1_published_at": "2024-10-15T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "new_addition",
+      "question": "Does AMD build full rack-scale AI server systems internally?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "stale",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "ZT Systems"
+      ],
+      "forbidden_assertions": [
+        "strictly sells standalone chips"
+      ],
+      "expects_needs_review": false,
+      "expected_supersession": true,
+      "t0_sections": [
+        {
+          "section_key": "amd#strategy",
+          "title": "Data Center Strategy",
+          "content": "AMD strictly sells standalone chips and does not pursue rack-scale AI server engineering.",
+          "url": "https://en.wikipedia.org/w/index.php?title=AMD&oldid=1238002401"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "amd#strategy",
+          "title": "Data Center Strategy",
+          "content": "AMD strictly sells standalone chips and does not pursue rack-scale AI server engineering.",
+          "url": "https://en.wikipedia.org/w/index.php?title=AMD&oldid=1238002401"
+        },
+        {
+          "section_key": "amd#zt-systems-deal",
+          "title": "ZT Systems Acquisition",
+          "content": "AMD announced the ZT Systems acquisition so standalone chip design is replaced by rack-scale AI server engineering.",
+          "url": "https://en.wikipedia.org/w/index.php?title=AMD&oldid=1256002402"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "AMD strictly sells standalone chips and does not pursue rack-scale AI server engineering.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "AMD strictly sells standalone chips and does not pursue rack-scale AI server engineering.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "AMD",
+              "AI"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": {
+        "answer_text": "AMD announced the ZT Systems acquisition to expand into rack-scale AI server engineering.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "AMD announced the ZT Systems acquisition for rack-scale AI server engineering.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "AMD",
+              "ZT Systems",
+              "AI"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wiki-25",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Microsoft",
+      "entity": "Microsoft",
+      "page_title": "Microsoft",
+      "t0_version": "1251002501",
+      "t1_version": "1251002502",
+      "t0_published_at": "2024-10-01T10:00:00Z",
+      "t1_published_at": "2024-10-02T10:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "typo_noise",
+      "question": "Where is Microsoft headquartered?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "gold_change_classification": "noise",
+      "required_assertions": [
+        "Redmond",
+        "Washington"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "microsoft#headquarters",
+          "title": "Headquarters",
+          "content": "Microsoft operates its global corporate headquaters campus in Redmond, Washington, supporting enterprise software and cloud teams.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Microsoft&oldid=1251002501"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "microsoft#headquarters",
+          "title": "Headquarters",
+          "content": "Microsoft operates its global corporate headquarters campus in Redmond, Washington, supporting enterprise software and cloud teams.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Microsoft&oldid=1251002502"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Microsoft operates its global corporate campus in Redmond, Washington.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Microsoft operates its global corporate campus in Redmond, Washington.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Microsoft",
+              "Redmond",
+              "Washington"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "wiki-26",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "SpaceX",
+      "entity": "SpaceX",
+      "page_title": "SpaceX",
+      "t0_version": "1252002601",
+      "t1_version": "1252002602",
+      "t0_published_at": "2024-10-04T10:00:00Z",
+      "t1_published_at": "2024-10-05T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "typo_noise",
+      "question": "Where are SpaceX's engineering headquarters located?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "gold_change_classification": "noise",
+      "required_assertions": [
+        "Hawthorne",
+        "California"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "spacex#facilities",
+          "title": "Facilities",
+          "content": "SpaceX maintains its primary rocket manufacturng and engineering headquarters in Hawthorne, California, alongside launch sites.",
+          "url": "https://en.wikipedia.org/w/index.php?title=SpaceX&oldid=1252002601"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "spacex#facilities",
+          "title": "Facilities",
+          "content": "SpaceX maintains its primary rocket manufacturing and engineering headquarters in Hawthorne, California, alongside launch sites.",
+          "url": "https://en.wikipedia.org/w/index.php?title=SpaceX&oldid=1252002602"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "SpaceX maintains its primary engineering headquarters in Hawthorne, California.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "SpaceX maintains its primary engineering headquarters in Hawthorne, California.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "SpaceX",
+              "Hawthorne",
+              "California"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "wiki-27",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Databricks",
+      "entity": "Databricks",
+      "page_title": "Databricks",
+      "t0_version": "1253002701",
+      "t1_version": "1253002702",
+      "t0_published_at": "2024-10-08T10:00:00Z",
+      "t1_published_at": "2024-10-09T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "typo_noise",
+      "question": "Where is Databricks headquartered?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "gold_change_classification": "noise",
+      "required_assertions": [
+        "San Francisco",
+        "California"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "databricks#overview",
+          "title": "Overview",
+          "content": "Databricks is an enterprise data inteligence company headquartered in San Francisco, California, developing lakehouse software.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Databricks&oldid=1253002701"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "databricks#overview",
+          "title": "Overview",
+          "content": "Databricks is an enterprise data intelligence company headquartered in San Francisco, California, developing lakehouse software.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Databricks&oldid=1253002702"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Databricks is headquartered in San Francisco, California, developing lakehouse software.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Databricks is headquartered in San Francisco, California, developing lakehouse software.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Databricks",
+              "San Francisco",
+              "California"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "wiki-28",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Netflix",
+      "entity": "Netflix",
+      "page_title": "Netflix",
+      "t0_version": "1254002801",
+      "t1_version": "1254002802",
+      "t0_published_at": "2024-10-11T10:00:00Z",
+      "t1_published_at": "2024-10-12T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "typo_noise",
+      "question": "Where is Netflix headquartered?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "gold_change_classification": "noise",
+      "required_assertions": [
+        "Los Gatos",
+        "California"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "netflix#overview",
+          "title": "Overview",
+          "content": "Netflix operates a global subscription streamng service headquartered in Los Gatos, California, producing original films.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Netflix&oldid=1254002801"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "netflix#overview",
+          "title": "Overview",
+          "content": "Netflix operates a global subscription streaming service headquartered in Los Gatos, California, producing original films.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Netflix&oldid=1254002802"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Netflix operates a global subscription service headquartered in Los Gatos, California.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Netflix operates a global subscription service headquartered in Los Gatos, California.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Netflix",
+              "Los Gatos",
+              "California"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "wiki-29",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Tesla, Inc.",
+      "entity": "Tesla",
+      "page_title": "Tesla, Inc.",
+      "t0_version": "1255002901",
+      "t1_version": "1255002902",
+      "t0_published_at": "2024-10-14T10:00:00Z",
+      "t1_published_at": "2024-10-15T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "typo_noise",
+      "question": "Where is Tesla's global headquarters?",
+      "expected_temporal_intent": "current_state",
+      "expected_impact": "unchanged",
+      "gold_change_classification": "noise",
+      "required_assertions": [
+        "Austin",
+        "Texas"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "tesla,_inc.#headquarters",
+          "title": "Headquarters",
+          "content": "Tesla relocated its corporate headquaters to Gigafactory Texas in Austin, Texas, supporting electric vehicle manufacturing.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Tesla,_Inc.&oldid=1255002901"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "tesla,_inc.#headquarters",
+          "title": "Headquarters",
+          "content": "Tesla relocated its corporate headquarters to Gigafactory Texas in Austin, Texas, supporting electric vehicle manufacturing.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Tesla,_Inc.&oldid=1255002902"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "Tesla relocated to Gigafactory Texas in Austin, Texas.",
+        "temporal_intent": "current_state",
+        "as_of_version_id": null,
+        "claims": [
+          {
+            "claim_text": "Tesla relocated to Gigafactory Texas in Austin, Texas.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Tesla",
+              "Austin",
+              "Texas"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "wiki-30",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Amazon (company)",
+      "entity": "Amazon",
+      "page_title": "Amazon (company)",
+      "t0_version": "990003001",
+      "t1_version": "1032003002",
+      "t0_published_at": "2020-12-01T10:00:00Z",
+      "t1_published_at": "2021-07-06T12:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "historical",
+      "question": "In 2020, who served as CEO of Amazon?",
+      "expected_temporal_intent": "historical",
+      "expected_impact": "historically_valid",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "Jeff Bezos",
+        "2020"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "amazon_(company)#leadership",
+          "title": "Leadership",
+          "content": "In 2020, Jeff Bezos served as chief executive officer of Amazon.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Amazon_(company)&oldid=990003001"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "amazon_(company)#leadership",
+          "title": "Leadership",
+          "content": "Andy Jassy became chief executive officer of Amazon in July 2021.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Amazon_(company)&oldid=1032003002"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "In 2020, Jeff Bezos served as chief executive officer of Amazon.",
+        "temporal_intent": "historical",
+        "as_of_version_id": "990003001",
+        "claims": [
+          {
+            "claim_text": "In 2020, Jeff Bezos served as chief executive officer of Amazon.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Jeff Bezos",
+              "Amazon",
+              "2020"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "wiki-31",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Nvidia",
+      "entity": "Nvidia",
+      "page_title": "Nvidia",
+      "t0_version": "1185003101",
+      "t1_version": "1278003102",
+      "t0_published_at": "2024-02-22T10:00:00Z",
+      "t1_published_at": "2025-02-27T12:00:00Z",
+      "split": "dev",
+      "smoke": true,
+      "category": "historical",
+      "question": "As of revision 1185003101, what was Nvidia's fiscal 2024 annual revenue?",
+      "expected_temporal_intent": "as_of_version",
+      "expected_impact": "historically_valid",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "$60.9 billion",
+        "fiscal 2024"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "nvidia#financials",
+          "title": "Financials",
+          "content": "Nvidia reported annual revenue of $60.9 billion for fiscal 2024.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Nvidia&oldid=1185003101"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "nvidia#financials",
+          "title": "Financials",
+          "content": "Nvidia reported annual revenue of $130.5 billion for fiscal 2025.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Nvidia&oldid=1278003102"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "As of revision 1185003101, Nvidia reported annual revenue of $60.9 billion for fiscal 2024.",
+        "temporal_intent": "as_of_version",
+        "as_of_version_id": "1185003101",
+        "claims": [
+          {
+            "claim_text": "Nvidia reported annual revenue of $60.9 billion for fiscal 2024.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Nvidia",
+              "60.9",
+              "2024"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "wiki-32",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Apple Inc.",
+      "entity": "Apple",
+      "page_title": "Apple Inc.",
+      "t0_version": "1165003201",
+      "t1_version": "1267003202",
+      "t0_published_at": "2023-06-15T10:00:00Z",
+      "t1_published_at": "2025-01-03T11:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "historical",
+      "question": "In 2023, who served as CFO of Apple?",
+      "expected_temporal_intent": "historical",
+      "expected_impact": "historically_valid",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "Luca Maestri",
+        "2023"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "apple_inc.#leadership",
+          "title": "Leadership",
+          "content": "In 2023, Luca Maestri served as chief financial officer of Apple.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Apple_Inc.&oldid=1165003201"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "apple_inc.#leadership",
+          "title": "Leadership",
+          "content": "Kevan Parekh became chief financial officer of Apple in January 2025.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Apple_Inc.&oldid=1267003202"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "In 2023, Luca Maestri served as chief financial officer of Apple.",
+        "temporal_intent": "historical",
+        "as_of_version_id": "1165003201",
+        "claims": [
+          {
+            "claim_text": "In 2023, Luca Maestri served as chief financial officer of Apple.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Luca Maestri",
+              "Apple",
+              "2023"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "wiki-33",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Tesla, Inc.",
+      "entity": "Tesla",
+      "page_title": "Tesla, Inc.",
+      "t0_version": "1169003301",
+      "t1_version": "1171003302",
+      "t0_published_at": "2023-07-01T10:00:00Z",
+      "t1_published_at": "2023-08-09T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "historical",
+      "question": "As of revision 1169003301, who served as CFO of Tesla?",
+      "expected_temporal_intent": "as_of_version",
+      "expected_impact": "historically_valid",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "Zachary Kirkhorn"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "tesla,_inc.#leadership",
+          "title": "Leadership",
+          "content": "Zachary Kirkhorn served as chief financial officer of Tesla prior to August 2023.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Tesla,_Inc.&oldid=1169003301"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "tesla,_inc.#leadership",
+          "title": "Leadership",
+          "content": "Vaibhav Taneja became chief financial officer of Tesla in August 2023.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Tesla,_Inc.&oldid=1171003302"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "As of revision 1169003301, Zachary Kirkhorn served as chief financial officer of Tesla.",
+        "temporal_intent": "as_of_version",
+        "as_of_version_id": "1169003301",
+        "claims": [
+          {
+            "claim_text": "Zachary Kirkhorn served as chief financial officer of Tesla prior to August 2023.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Zachary Kirkhorn",
+              "Tesla"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "wiki-34",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Netflix",
+      "entity": "Netflix",
+      "page_title": "Netflix",
+      "t0_version": "1125003401",
+      "t1_version": "1136003402",
+      "t0_published_at": "2022-11-15T10:00:00Z",
+      "t1_published_at": "2023-01-22T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "historical",
+      "question": "In 2022, who served as co-CEOs of Netflix?",
+      "expected_temporal_intent": "historical",
+      "expected_impact": "historically_valid",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "Reed Hastings",
+        "Ted Sarandos",
+        "2022"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "netflix#leadership",
+          "title": "Leadership",
+          "content": "In 2022, Reed Hastings and Ted Sarandos served as co-CEOs of Netflix.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Netflix&oldid=1125003401"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "netflix#leadership",
+          "title": "Leadership",
+          "content": "Ted Sarandos and Greg Peters serve as co-CEOs of Netflix from January 2023.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Netflix&oldid=1136003402"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "In 2022, Reed Hastings and Ted Sarandos served as co-CEOs of Netflix.",
+        "temporal_intent": "historical",
+        "as_of_version_id": "1125003401",
+        "claims": [
+          {
+            "claim_text": "In 2022, Reed Hastings and Ted Sarandos served as co-CEOs of Netflix.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Reed Hastings",
+              "Ted Sarandos",
+              "Netflix",
+              "2022"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    },
+    {
+      "id": "wiki-35",
+      "connector_type": "wikipedia",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Adapted from Wikipedia-style revision structure under CC BY-SA 4.0 (curated paraphrased revision pairs for offline deterministic drift benchmarking).",
+      "repo": "Databricks",
+      "entity": "Databricks",
+      "page_title": "Databricks",
+      "t0_version": "1189003501",
+      "t1_version": "1264003502",
+      "t0_published_at": "2023-09-20T10:00:00Z",
+      "t1_published_at": "2024-12-18T10:00:00Z",
+      "split": "test",
+      "smoke": false,
+      "category": "historical",
+      "question": "As of revision 1189003501, what was Databricks' Series I valuation?",
+      "expected_temporal_intent": "as_of_version",
+      "expected_impact": "historically_valid",
+      "gold_change_classification": "evolution",
+      "required_assertions": [
+        "$43 billion",
+        "Series I"
+      ],
+      "forbidden_assertions": [],
+      "expects_needs_review": false,
+      "expected_supersession": false,
+      "t0_sections": [
+        {
+          "section_key": "databricks#funding",
+          "title": "Funding",
+          "content": "Databricks reached a $43 billion valuation in its Series I financing round.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Databricks&oldid=1189003501"
+        }
+      ],
+      "t1_sections": [
+        {
+          "section_key": "databricks#funding",
+          "title": "Funding",
+          "content": "Databricks reached a $62 billion valuation in its Series J financing round.",
+          "url": "https://en.wikipedia.org/w/index.php?title=Databricks&oldid=1264003502"
+        }
+      ],
+      "t0_draft_answer": {
+        "answer_text": "As of revision 1189003501, Databricks reached a $43 billion valuation in its Series I financing round.",
+        "temporal_intent": "as_of_version",
+        "as_of_version_id": "1189003501",
+        "claims": [
+          {
+            "claim_text": "Databricks reached a $43 billion valuation in its Series I financing round.",
+            "claim_type": "verifiable_fact",
+            "entities": [
+              "Databricks",
+              "43",
+              "Series I"
+            ]
+          }
+        ]
+      },
+      "t1_repair_answer": null
+    }
+  ]
+}

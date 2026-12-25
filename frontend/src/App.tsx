@@ -1,21 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BarChart3, Inbox, RefreshCw } from "lucide-react";
+import { BarChart3, Database, Inbox, RefreshCw, ShieldCheck } from "lucide-react";
 import {
   approveCandidate,
   archiveAnswer,
+  askVerified,
+  createSource,
   fetchDriftInbox,
   fetchLatestBenchmark,
+  fetchSources,
   fetchSyncHealth,
   keepOriginal,
+  syncSource,
+  type AskRequest,
   type BenchmarkReport,
   type DriftInboxResponse,
+  type SourceCreateRequest,
+  type SourceResponse,
   type SyncHealthResponse,
 } from "./api/client";
 import { BenchmarkScorecard } from "./components/BenchmarkScorecard";
 import { DriftInbox } from "./components/DriftInbox";
+import { SourcesView } from "./components/SourcesView";
 import { SyncHealthBar } from "./components/SyncHealthBar";
+import { VerifiedAskView } from "./components/VerifiedAskView";
 
-type ViewKey = "inbox" | "benchmarks";
+type ViewKey = "inbox" | "ask" | "sources" | "benchmarks";
 
 export default function App() {
   const [activeView, setActiveView] = useState<ViewKey>("inbox");
@@ -34,6 +43,11 @@ export default function App() {
   const [benchmark, setBenchmark] = useState<BenchmarkReport | null>(null);
   const [benchmarkLoading, setBenchmarkLoading] = useState(true);
   const [benchmarkError, setBenchmarkError] = useState<string | null>(null);
+
+  const [sources, setSources] = useState<SourceResponse[]>([]);
+  const [sourcesLoading, setSourcesLoading] = useState(true);
+  const [sourcesError, setSourcesError] = useState<string | null>(null);
+  const sourcesAbortRef = useRef<AbortController | null>(null);
 
   const loadHealth = useCallback(async () => {
     setHealthLoading(true);
@@ -102,10 +116,42 @@ export default function App() {
     }
   }, []);
 
+  const loadSources = useCallback(async () => {
+    sourcesAbortRef.current?.abort();
+    const controller = new AbortController();
+    sourcesAbortRef.current = controller;
+
+    setSourcesLoading(true);
+    setSourcesError(null);
+    try {
+      const next = await fetchSources(controller.signal);
+      if (controller.signal.aborted) return;
+      setSources(next);
+    } catch (err) {
+      if (
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === "AbortError")
+      ) {
+        return;
+      }
+      setSourcesError(
+        err instanceof Error ? err.message : "Failed to load sources"
+      );
+    } finally {
+      if (!controller.signal.aborted) {
+        setSourcesLoading(false);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     void loadHealth();
     void loadBenchmark();
-  }, [loadHealth, loadBenchmark]);
+    void loadSources();
+    return () => {
+      sourcesAbortRef.current?.abort();
+    };
+  }, [loadHealth, loadBenchmark, loadSources]);
 
   useEffect(() => {
     void loadInbox(activeStatus);
@@ -118,7 +164,8 @@ export default function App() {
     void loadHealth();
     void loadInbox(activeStatus);
     void loadBenchmark();
-  }, [activeStatus, loadBenchmark, loadHealth, loadInbox]);
+    void loadSources();
+  }, [activeStatus, loadBenchmark, loadHealth, loadInbox, loadSources]);
 
   const handleApprove = useCallback(
     async (answerId: string) => {
@@ -144,7 +191,31 @@ export default function App() {
     [activeStatus, loadHealth, loadInbox]
   );
 
-  const isRefreshing = healthLoading || inboxLoading || benchmarkLoading;
+  const handleCreateSource = useCallback(
+    async (payload: SourceCreateRequest) => {
+      const created = await createSource(payload);
+      await Promise.all([loadSources(), loadHealth()]);
+      return created;
+    },
+    [loadHealth, loadSources]
+  );
+
+  const handleSyncSource = useCallback(
+    async (sourceId: string) => {
+      const result = await syncSource(sourceId);
+      await Promise.all([loadSources(), loadHealth(), loadInbox(activeStatus)]);
+      return result;
+    },
+    [activeStatus, loadHealth, loadInbox, loadSources]
+  );
+
+  const handleAsk = useCallback(
+    (payload: AskRequest) => askVerified(payload),
+    []
+  );
+
+  const isRefreshing =
+    healthLoading || inboxLoading || benchmarkLoading || sourcesLoading;
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink lg:flex-row">
@@ -172,7 +243,7 @@ export default function App() {
 
         <nav
           aria-label="Primary"
-          className="flex flex-row gap-1 p-3 lg:flex-1 lg:flex-col lg:p-4"
+          className="flex flex-row flex-wrap gap-1 p-3 lg:flex-1 lg:flex-col lg:p-4"
         >
           <button
             type="button"
@@ -191,6 +262,46 @@ export default function App() {
               aria-hidden="true"
             />
             <span>Drift inbox</span>
+          </button>
+
+          <button
+            type="button"
+            aria-current={activeView === "ask" ? "page" : undefined}
+            onClick={() => setActiveView("ask")}
+            className={`inline-flex h-9 items-center gap-2.5 rounded-lg px-3 text-[14px] transition-colors ${
+              activeView === "ask"
+                ? "bg-raised font-medium text-ink"
+                : "text-ink-secondary hover:bg-raised/70 hover:text-ink"
+            }`}
+          >
+            <ShieldCheck
+              size={16}
+              strokeWidth={1.5}
+              className={activeView === "ask" ? "text-accent" : "text-ink-muted"}
+              aria-hidden="true"
+            />
+            <span>Verified ask</span>
+          </button>
+
+          <button
+            type="button"
+            aria-current={activeView === "sources" ? "page" : undefined}
+            onClick={() => setActiveView("sources")}
+            className={`inline-flex h-9 items-center gap-2.5 rounded-lg px-3 text-[14px] transition-colors ${
+              activeView === "sources"
+                ? "bg-raised font-medium text-ink"
+                : "text-ink-secondary hover:bg-raised/70 hover:text-ink"
+            }`}
+          >
+            <Database
+              size={16}
+              strokeWidth={1.5}
+              className={
+                activeView === "sources" ? "text-accent" : "text-ink-muted"
+              }
+              aria-hidden="true"
+            />
+            <span>Sources</span>
           </button>
 
           <button
@@ -236,7 +347,7 @@ export default function App() {
         />
 
         <main className="w-full max-w-[1440px] flex-1 px-6 py-6 md:px-8">
-          {activeView === "inbox" ? (
+          {activeView === "inbox" && (
             <DriftInbox
               data={inbox}
               activeStatus={activeStatus}
@@ -247,7 +358,20 @@ export default function App() {
               onKeepOriginal={handleKeepOriginal}
               onArchive={handleArchive}
             />
-          ) : (
+          )}
+          {activeView === "ask" && (
+            <VerifiedAskView sources={sources} onAsk={handleAsk} />
+          )}
+          {activeView === "sources" && (
+            <SourcesView
+              sources={sources}
+              loading={sourcesLoading}
+              error={sourcesError}
+              onCreateSource={handleCreateSource}
+              onSyncSource={handleSyncSource}
+            />
+          )}
+          {activeView === "benchmarks" && (
             <BenchmarkScorecard
               report={benchmark}
               loading={benchmarkLoading}
