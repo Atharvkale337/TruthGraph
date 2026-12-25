@@ -5,7 +5,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Literal
 
-from truthgraph.ml.nli import NLIVerifier, window_text
+from truthgraph.ml.nli import NLIScores, NLIVerifier, chunk_premise_for_verifier
 from truthgraph.retrieval.hybrid import RetrievedSection
 from truthgraph.verification.symbols import verify_code_symbols
 
@@ -24,6 +24,7 @@ class VerificationThresholds:
     t_support: float = 0.70
     t_contradict: float = 0.70
     t_uncertain: float = 0.45
+    contradiction_margin: float = 0.15
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +94,16 @@ def _budget_pair_windows(first: str, second: str, claim_text: str) -> tuple[str,
     )
 
 
+def _score_pairs(
+    verifier: NLIVerifier,
+    pairs: list[tuple[str, str]],
+) -> list[NLIScores]:
+    score_batch = getattr(verifier, "score_pairs", None)
+    if callable(score_batch):
+        return score_batch(pairs)
+    return [verifier.score_pair(premise, hypothesis) for premise, hypothesis in pairs]
+
+
 def _score_section(
     section: RetrievedSection,
     claim_text: str,
@@ -102,25 +113,31 @@ def _score_section(
     full_text = (
         f"{section.title}\n\n{section.content}".strip() if section.title else section.content
     )
-    windows = window_text(
+    windows = chunk_premise_for_verifier(
         full_text,
+        claim_text,
+        verifier,
         window_tokens=_SINGLE_WINDOW_TOKENS,
         overlap_tokens=_SINGLE_WINDOW_OVERLAP,
     )
     if not windows:
         return 0.0, 0.0
 
+    batch_scores = _score_pairs(verifier, [(window, claim_text) for window in windows])
     scored_windows: list[tuple[int, float, str]] = []
     best_entail = 0.0
     best_contra = 0.0
-    for idx, window in enumerate(windows):
-        scores = verifier.score_pair(window, claim_text)
+    for idx, (window, scores) in enumerate(zip(windows, batch_scores, strict=True)):
         best_entail = max(best_entail, scores.entailment)
         best_contra = max(best_contra, scores.contradiction)
         scored_windows.append((idx, scores.entailment, window))
 
+    # Early-stop when a window clearly entails without a competing contradiction.
+    if best_entail >= thresholds.t_support and best_contra < thresholds.t_contradict:
+        return best_entail, best_contra
+
     # One budgeted concatenated top-2-window pass for multi-sentence claims split across windows.
-    if best_entail < thresholds.t_support and len(scored_windows) >= 2:
+    if len(scored_windows) >= 2:
         top_two = sorted(scored_windows, key=lambda item: (-item[1], item[0]))[:2]
         top_two.sort(key=lambda item: item[0])
         trimmed_first, trimmed_second = _budget_pair_windows(
@@ -212,7 +229,10 @@ def verify_claim_against_sections(
                     score=sec_entail,
                 )
             )
-        if sec_contra >= thresholds.t_contradict:
+        if (
+            sec_contra >= thresholds.t_contradict
+            and sec_contra >= sec_entail + thresholds.contradiction_margin
+        ):
             contradicting_sections.append(section)
             evidence_matches.append(
                 EvidenceMatch(
@@ -237,7 +257,9 @@ def verify_claim_against_sections(
             conflicting_section_ids=conflicting_ids,
         )
 
-    if best_contradiction >= thresholds.t_contradict:
+    # Use decisive contradicting_sections so cross-version v1-entail/v2-contra stays "contradicted"
+    # while borderline same-section disagreements (below contradiction_margin) do not over-block.
+    if contradicting_sections:
         verdict: VerdictLabel = "contradicted"
     elif best_entailment >= thresholds.t_support:
         verdict = "supported"

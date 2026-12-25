@@ -17,7 +17,13 @@ from truthgraph.db.models import EMBEDDING_DIM, Section, Snapshot, Source
 from truthgraph.db.session import Base
 from truthgraph.ingestion.service import _build_tsv_value
 from truthgraph.ml.embeddings import HashFakeEmbeddingProvider
-from truthgraph.ml.nli import DebertaNLIVerifier, MockNLIVerifier, NLIScores, window_text
+from truthgraph.ml.nli import (
+    DebertaNLIVerifier,
+    MockNLIVerifier,
+    NLIScores,
+    chunk_premise_for_verifier,
+    window_text,
+)
 from truthgraph.retrieval.hybrid import (
     RRF_K,
     RetrievedSection,
@@ -352,15 +358,22 @@ def test_deberta_verifier_lazy_import_error_and_label_mapping():
     fake_torch.softmax = lambda logits, dim=-1: [_FakeTensor([0.1, 0.2, 0.7])]  # type: ignore[attr-defined]
 
     tokenizer_kwargs: list[dict[str, Any]] = []
+    tokenizer_batches: list[tuple[list[str], list[str]]] = []
 
     class _FakeTokenizer:
         @classmethod
         def from_pretrained(cls, _name: str) -> _FakeTokenizer:
             return cls()
 
-        def __call__(self, _premise: str, _hypothesis: str, **kwargs: Any) -> dict[str, Any]:
+        def __call__(
+            self,
+            premises: list[str],
+            hypotheses: list[str],
+            **kwargs: Any,
+        ) -> dict[str, Any]:
+            tokenizer_batches.append((list(premises), list(hypotheses)))
             tokenizer_kwargs.append(kwargs)
-            return {"input_ids": [1, 2, 3]}
+            return {"input_ids": [[1, 2, 3] for _ in premises]}
 
     class _FakeModel:
         config = types.SimpleNamespace(
@@ -374,8 +387,8 @@ def test_deberta_verifier_lazy_import_error_and_label_mapping():
         def eval(self) -> _FakeModel:
             return self
 
-        def __call__(self, **_kwargs: Any) -> Any:
-            return types.SimpleNamespace(logits=[[0.1, 0.2, 0.7]])
+        def __call__(self, **kwargs: Any) -> Any:
+            return types.SimpleNamespace(logits=[[0.1, 0.2, 0.7] for _ in kwargs["input_ids"]])
 
     fake_transformers = types.ModuleType("transformers")
     fake_transformers.AutoTokenizer = _FakeTokenizer  # type: ignore[attr-defined]
@@ -383,12 +396,139 @@ def test_deberta_verifier_lazy_import_error_and_label_mapping():
 
     with patch.dict(sys.modules, {"torch": fake_torch, "transformers": fake_transformers}):
         verifier = DebertaNLIVerifier()
+        assert verifier.score_pairs([]) == []
+        assert verifier._model is None
         scores = verifier.score_pair("premise", "hypothesis")
 
     assert scores == NLIScores(entailment=0.7, neutral=0.2, contradiction=0.1)
+    assert tokenizer_batches == [(["premise"], ["hypothesis"])]
     assert tokenizer_kwargs == [
-        {"truncation": "only_first", "max_length": 512, "return_tensors": "pt"}
+        {
+            "return_tensors": "pt",
+            "truncation": "only_first",
+            "padding": True,
+            "max_length": 512,
+        }
     ]
+
+
+def test_deberta_score_pairs_batches_in_chunks_of_16():
+    fake_torch = types.ModuleType("torch")
+
+    class _NoGrad:
+        def __enter__(self) -> None:
+            return None
+
+        def __exit__(self, *_args: Any) -> bool:
+            return False
+
+    class _FakeTensor:
+        def __init__(self, values: list[float]) -> None:
+            self._values = values
+
+        def tolist(self) -> list[float]:
+            return list(self._values)
+
+    fake_torch.no_grad = lambda: _NoGrad()  # type: ignore[attr-defined]
+    fake_torch.softmax = lambda logits, dim=-1: [_FakeTensor(row) for row in logits]  # type: ignore[attr-defined]
+
+    batch_sizes: list[int] = []
+
+    class _FakeTokenizer:
+        @classmethod
+        def from_pretrained(cls, _name: str) -> _FakeTokenizer:
+            return cls()
+
+        def __call__(
+            self,
+            premises: list[str],
+            _hypotheses: list[str],
+            **_kwargs: Any,
+        ) -> dict[str, Any]:
+            batch_sizes.append(len(premises))
+            return {"input_ids": [[int(p)] for p in premises]}
+
+    class _FakeModel:
+        config = types.SimpleNamespace(
+            id2label={0: "entailment", 1: "neutral", 2: "contradiction"}
+        )
+
+        @classmethod
+        def from_pretrained(cls, _name: str) -> _FakeModel:
+            return cls()
+
+        def eval(self) -> _FakeModel:
+            return self
+
+        def __call__(self, **kwargs: Any) -> Any:
+            return types.SimpleNamespace(
+                logits=[[idx / 20.0, 1.0 - idx / 20.0, 0.0] for [idx] in kwargs["input_ids"]]
+            )
+
+    fake_transformers = types.ModuleType("transformers")
+    fake_transformers.AutoTokenizer = _FakeTokenizer  # type: ignore[attr-defined]
+    fake_transformers.AutoModelForSequenceClassification = _FakeModel  # type: ignore[attr-defined]
+
+    with patch.dict(sys.modules, {"torch": fake_torch, "transformers": fake_transformers}):
+        verifier = DebertaNLIVerifier()
+        pairs = [(str(i), "hyp") for i in range(20)]
+        results = verifier.score_pairs(pairs)
+
+    assert batch_sizes == [16, 4]
+    assert len(results) == 20
+    assert results[0].entailment == pytest.approx(0.0)
+    assert results[19].entailment == pytest.approx(19 / 20.0)
+
+
+def test_deberta_chunk_premise_respects_subword_token_budget():
+    fake_torch = types.ModuleType("torch")
+    fake_transformers = types.ModuleType("transformers")
+    fake_transformers.AutoTokenizer = object  # type: ignore[attr-defined]
+    fake_transformers.AutoModelForSequenceClassification = object  # type: ignore[attr-defined]
+
+    class _SubwordTokenizer:
+        def __init__(self) -> None:
+            self._vocab: dict[str, int] = {}
+            self._inv: list[str] = []
+
+        def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+            assert add_special_tokens is False
+            ids: list[int] = []
+            for tok in text.split():
+                if tok not in self._vocab:
+                    self._vocab[tok] = len(self._inv)
+                    self._inv.append(tok)
+                ids.append(self._vocab[tok])
+            return ids
+
+        def decode(self, token_ids: list[int], skip_special_tokens: bool = True) -> str:
+            assert skip_special_tokens is True
+            return " ".join(self._inv[i] for i in token_ids)
+
+    with patch.dict(sys.modules, {"torch": fake_torch, "transformers": fake_transformers}):
+        verifier = DebertaNLIVerifier(max_length=512)
+
+    tok = _SubwordTokenizer()
+    verifier._tokenizer = tok
+
+    hypothesis = " ".join(f"h{i}" for i in range(108))  # len(hyp_ids) == 108 -> budget == 400
+    premise = " ".join(f"t{i}" for i in range(950))
+    expected_budget = 512 - 108 - 4
+
+    assert verifier.chunk_premise("   ", hypothesis) == []
+    chunks = chunk_premise_for_verifier(premise, hypothesis, verifier, overlap_tokens=60)
+    assert len(chunks) == 3
+    for chunk in chunks:
+        chunk_ids = tok.encode(chunk, add_special_tokens=False)
+        assert len(chunk_ids) <= expected_budget
+        assert len(chunk_ids) + len(tok.encode(hypothesis, add_special_tokens=False)) + 4 <= 512
+    assert "t949" in chunks[-1]
+    assert len(set(chunks[0].split()) & set(chunks[1].split())) == 60
+
+    fallback_chunks = chunk_premise_for_verifier(
+        premise, hypothesis, MockNLIVerifier(), window_tokens=300, overlap_tokens=60
+    )
+    assert fallback_chunks == window_text(premise, window_tokens=300, overlap_tokens=60)
 
 
 def test_long_section_tail_fact_caught_via_window_aggregation():
@@ -857,3 +997,107 @@ def test_verifiable_fact_fails_on_mismatched_numeric_or_explicit_symbol():
         thresholds,
     )
     assert matching.verdict == "supported"
+
+
+def test_contradiction_margin_prevents_overblocking_without_hiding_clear_contradictions():
+    sec = _make_retrieved(content="Timeout behavior details.")
+    thresholds = VerificationThresholds(
+        t_support=0.70, t_contradict=0.70, t_uncertain=0.45, contradiction_margin=0.15
+    )
+
+    borderline = verify_claim_against_sections(
+        "Claim text.",
+        "verifiable_fact",
+        [sec],
+        MockNLIVerifier(
+            default_scores=NLIScores(entailment=0.78, neutral=0.05, contradiction=0.72)
+        ),
+        thresholds,
+    )
+    assert borderline.verdict == "supported"
+    assert [m.nli_label for m in borderline.evidence_matches] == ["entailment"]
+
+    clear_contra = verify_claim_against_sections(
+        "Claim text.",
+        "verifiable_fact",
+        [sec],
+        MockNLIVerifier(
+            default_scores=NLIScores(entailment=0.10, neutral=0.05, contradiction=0.85)
+        ),
+        thresholds,
+    )
+    assert clear_contra.verdict == "contradicted"
+    assert [m.nli_label for m in clear_contra.evidence_matches] == ["contradiction"]
+
+    ambiguous = verify_claim_against_sections(
+        "Claim text.",
+        "verifiable_fact",
+        [sec],
+        MockNLIVerifier(
+            default_scores=NLIScores(entailment=0.60, neutral=0.05, contradiction=0.72)
+        ),
+        thresholds,
+    )
+    assert ambiguous.verdict == "uncertain"
+    assert ambiguous.evidence_matches == []
+
+
+def test_batched_score_pairs_called_once_per_section_and_early_stops_on_entailment():
+    filler = " ".join(["documentation"] * 720)
+    sec = _make_retrieved(title="Config", content=f"{filler}. Timeout is enabled.")
+    thresholds = VerificationThresholds(t_support=0.70, t_contradict=0.70, t_uncertain=0.45)
+
+    class _SpyBatchVerifier:
+        def __init__(self) -> None:
+            self.score_pairs_calls: list[list[tuple[str, str]]] = []
+            self.score_pair_calls: list[tuple[str, str]] = []
+
+        def score_pair(self, premise: str, hypothesis: str) -> NLIScores:
+            self.score_pair_calls.append((premise, hypothesis))
+            return NLIScores(entailment=0.10, neutral=0.85, contradiction=0.05)
+
+        def score_pairs(self, pairs: list[tuple[str, str]]) -> list[NLIScores]:
+            self.score_pairs_calls.append(list(pairs))
+            return [
+                NLIScores(entailment=0.88, neutral=0.08, contradiction=0.04)
+                if "Timeout is enabled" in premise
+                else NLIScores(entailment=0.10, neutral=0.85, contradiction=0.05)
+                for premise, _ in pairs
+            ]
+
+    spy = _SpyBatchVerifier()
+    verdict = verify_claim_against_sections(
+        "Timeout is enabled.",
+        "verifiable_fact",
+        [sec],
+        spy,
+        thresholds,
+    )
+    expected_windows = window_text(f"{sec.title}\n\n{sec.content}", 300, 60)
+    assert len(expected_windows) >= 3
+    assert verdict.verdict == "supported"
+    assert len(spy.score_pairs_calls) == 1
+    assert len(spy.score_pairs_calls[0]) == len(expected_windows)
+    assert spy.score_pair_calls == []
+
+    # Verifier implementing only score_pair (like _CountingNLIVerifier) falls back cleanly.
+    class _SingleOnlyVerifier:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def score_pair(self, premise: str, _hypothesis: str) -> NLIScores:
+            self.calls += 1
+            if "Timeout is enabled" in premise:
+                return NLIScores(entailment=0.85, neutral=0.10, contradiction=0.05)
+            return NLIScores(entailment=0.10, neutral=0.85, contradiction=0.05)
+
+    single_only = _SingleOnlyVerifier()
+    fallback_verdict = verify_claim_against_sections(
+        "Timeout is enabled.",
+        "verifiable_fact",
+        [sec],
+        single_only,  # type: ignore[arg-type]
+        thresholds,
+    )
+    assert fallback_verdict.verdict == "supported"
+    assert single_only.calls == len(expected_windows)

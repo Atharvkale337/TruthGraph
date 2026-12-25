@@ -57,6 +57,10 @@ class NLIVerifier(Protocol):
         """Return entailment, neutral, and contradiction scores for (premise, hypothesis)."""
         ...
 
+    def score_pairs(self, pairs: list[tuple[str, str]]) -> list[NLIScores]:
+        """Return entailment, neutral, and contradiction scores for a batch of pairs."""
+        ...
+
 
 def _split_oversized_unit(unit: str, window_tokens: int, overlap_tokens: int) -> list[str]:
     words = unit.split()
@@ -140,7 +144,12 @@ def window_text(
 class DebertaNLIVerifier:
     """Local HuggingFace DeBERTa NLI cross-encoder with lazy dependency and model loading."""
 
-    def __init__(self, model_name: str = _DEFAULT_NLI_MODEL) -> None:
+    def __init__(
+        self,
+        model_name: str = _DEFAULT_NLI_MODEL,
+        *,
+        max_length: int = 512,
+    ) -> None:
         try:
             import torch
             from transformers import AutoModelForSequenceClassification, AutoTokenizer
@@ -151,6 +160,7 @@ class DebertaNLIVerifier:
             ) from exc
 
         self.model_name = model_name
+        self._max_length = max_length
         self._torch: Any = torch
         self._tokenizer_cls: Any = AutoTokenizer
         self._model_cls: Any = AutoModelForSequenceClassification
@@ -177,25 +187,92 @@ class DebertaNLIVerifier:
                 )
         self._label_indices = indices
 
+    def chunk_premise(
+        self,
+        premise: str,
+        hypothesis: str,
+        overlap_tokens: int = 60,
+    ) -> list[str]:
+        """Slice premise by subword token IDs to fit within max_length alongside hypothesis."""
+        cleaned = premise.strip()
+        if not cleaned:
+            return []
+        if self._tokenizer is None:
+            self._ensure_loaded()
+        hyp_ids = self._tokenizer.encode(hypothesis, add_special_tokens=False)
+        prem_ids = self._tokenizer.encode(cleaned, add_special_tokens=False)
+        if not prem_ids:
+            return []
+        budget = max(64, self._max_length - len(hyp_ids) - 4)
+        stride = max(1, budget - overlap_tokens)
+        chunks: list[str] = []
+        start = 0
+        while start < len(prem_ids):
+            end = start + budget
+            decoded = self._tokenizer.decode(
+                prem_ids[start:end], skip_special_tokens=True
+            ).strip()
+            if decoded:
+                chunks.append(decoded)
+            if end >= len(prem_ids):
+                break
+            start += stride
+        return chunks
+
+    def score_pairs(self, pairs: list[tuple[str, str]]) -> list[NLIScores]:
+        """Score (premise, hypothesis) pairs in batches of 16 without premise truncation."""
+        if not pairs:
+            return []
+        self._ensure_loaded()
+        assert self._label_indices is not None
+        entail_idx = self._label_indices["entailment"]
+        neutral_idx = self._label_indices["neutral"]
+        contra_idx = self._label_indices["contradiction"]
+        batch_size = 16
+        results: list[NLIScores] = []
+        with self._torch.no_grad():
+            for start in range(0, len(pairs), batch_size):
+                batch = pairs[start : start + batch_size]
+                premises = [premise for premise, _ in batch]
+                hypotheses = [hypothesis for _, hypothesis in batch]
+                encoded = self._tokenizer(
+                    premises,
+                    hypotheses,
+                    return_tensors="pt",
+                    truncation="only_first",
+                    padding=True,
+                    max_length=self._max_length,
+                )
+                outputs = self._model(**encoded)
+                probs_batch = self._torch.softmax(outputs.logits, dim=-1)
+                for row in probs_batch:
+                    probs = row.tolist()
+                    results.append(
+                        NLIScores(
+                            entailment=float(probs[entail_idx]),
+                            neutral=float(probs[neutral_idx]),
+                            contradiction=float(probs[contra_idx]),
+                        )
+                    )
+        return results
+
     def score_pair(self, premise: str, hypothesis: str) -> NLIScores:
         """Score a single (premise, hypothesis) pair without silent premise truncation."""
-        self._ensure_loaded()
-        encoded = self._tokenizer(
-            premise,
-            hypothesis,
-            truncation="only_first",
-            max_length=512,
-            return_tensors="pt",
-        )
-        with self._torch.no_grad():
-            outputs = self._model(**encoded)
-            probs = self._torch.softmax(outputs.logits, dim=-1)[0].tolist()
-        assert self._label_indices is not None
-        return NLIScores(
-            entailment=float(probs[self._label_indices["entailment"]]),
-            neutral=float(probs[self._label_indices["neutral"]]),
-            contradiction=float(probs[self._label_indices["contradiction"]]),
-        )
+        return self.score_pairs([(premise, hypothesis)])[0]
+
+
+def chunk_premise_for_verifier(
+    premise: str,
+    hypothesis: str,
+    verifier: NLIVerifier,
+    window_tokens: int = 300,
+    overlap_tokens: int = 60,
+) -> list[str]:
+    """Use verifier subword chunking when available, else word-based overlapping windows."""
+    chunk_fn = getattr(verifier, "chunk_premise", None)
+    if callable(chunk_fn):
+        return chunk_fn(premise, hypothesis, overlap_tokens=overlap_tokens)
+    return window_text(premise, window_tokens=window_tokens, overlap_tokens=overlap_tokens)
 
 
 def _content_tokens(text: str) -> set[str]:
@@ -239,3 +316,7 @@ class MockNLIVerifier:
         if coverage >= 0.4:
             return NLIScores(entailment=0.55, neutral=0.35, contradiction=0.10)
         return NLIScores(entailment=0.10, neutral=0.85, contradiction=0.05)
+
+    def score_pairs(self, pairs: list[tuple[str, str]]) -> list[NLIScores]:
+        """Score a batch of (premise, hypothesis) pairs in order."""
+        return [self.score_pair(premise, hypothesis) for premise, hypothesis in pairs]
