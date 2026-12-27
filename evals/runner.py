@@ -523,8 +523,9 @@ def _build_connector_for_case(
     mock: bool,
     github_token: str | None,
     snapshot_cache: dict[tuple[str, str], SnapshotPayload] | None = None,
+    use_fixture_snapshots: bool = False,
 ) -> SourceConnector:
-    if mock:
+    if mock or use_fixture_snapshots:
         return _FixtureConnector(
             external_key=f"{case['repo']}::{case['id']}",
             snapshots={
@@ -564,7 +565,12 @@ def _build_live_dependencies() -> tuple[LLMClient, EmbeddingProvider, NLIVerifie
                 "Live mode requires GEMINI_API_KEY "
                 "(or set LLM_PROVIDER=openai/ollama, or pass --mock)."
             )
-        llm: LLMClient = GeminiLLMClient(api_key=settings.gemini_api_key)
+        llm: LLMClient = GeminiLLMClient(
+            api_key=settings.gemini_api_key,
+            timeout=60.0,
+            max_retries=6,
+            backoff_base=4.0,
+        )
         pricing_model = "gemini-2.5-flash"
     elif provider == "openai":
         if not settings.openai_api_key:
@@ -701,6 +707,7 @@ def _run_case_for_baseline(
     github_token: str | None,
     thresholds: VerificationThresholds,
     snapshot_cache: dict[tuple[str, str], SnapshotPayload] | None = None,
+    use_fixture_snapshots: bool = False,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     handler = _CaseMockLLMHandler(case) if mock else None
     raw_llm: LLMClient = (
@@ -721,6 +728,7 @@ def _run_case_for_baseline(
             mock=mock,
             github_token=github_token,
             snapshot_cache=snapshot_cache,
+            use_fixture_snapshots=use_fixture_snapshots,
         )
         close_fn = getattr(connector, "close", None)
         if callable(close_fn):
@@ -1191,6 +1199,7 @@ def _evaluate_baseline(
     seed: int,
     categories: Sequence[str] = CATEGORIES,
     snapshot_cache: dict[tuple[str, str], SnapshotPayload] | None = None,
+    use_fixture_snapshots: bool = False,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     if tracemalloc.is_tracing():
         tracemalloc.stop()
@@ -1216,6 +1225,7 @@ def _evaluate_baseline(
                 github_token=github_token,
                 thresholds=thresholds,
                 snapshot_cache=snapshot_cache,
+                use_fixture_snapshots=use_fixture_snapshots,
             )
             case_results.append(res)
             all_nli_latencies.extend(tel["nli_latencies_ms"])
@@ -1694,6 +1704,7 @@ def run_benchmark(
     *,
     mode: str = "smoke",
     mock: bool = False,
+    use_fixture_snapshots: bool = False,
     dataset: str = "github",
     split_filter: str = "all",
     output_dir: Path = DEFAULT_OUTPUT_DIR,
@@ -1760,7 +1771,9 @@ def run_benchmark(
     baselines: dict[str, dict[str, Any]] = {}
     all_case_results: dict[str, list[dict[str, Any]]] = {}
     token_sources: set[str] = set()
-    snapshot_cache: dict[tuple[str, str], SnapshotPayload] | None = None if mock else {}
+    snapshot_cache: dict[tuple[str, str], SnapshotPayload] | None = (
+        None if (mock or use_fixture_snapshots) else {}
+    )
     for baseline in BASELINE_ORDER:
         summary, case_results = _evaluate_baseline(
             baseline,
@@ -1776,6 +1789,7 @@ def run_benchmark(
             seed=seed,
             categories=active_categories,
             snapshot_cache=snapshot_cache,
+            use_fixture_snapshots=use_fixture_snapshots,
         )
         baselines[baseline] = summary
         all_case_results[baseline] = case_results
@@ -1797,6 +1811,9 @@ def run_benchmark(
         "generated_at": datetime.now(UTC).isoformat(),
         "mode": mode,
         "mock": mock,
+        "snapshot_source": (
+            "curated_dataset_fixtures" if (mock or use_fixture_snapshots) else "live_connectors"
+        ),
         "dataset": dataset,
         "split_filter": split_filter,
         "dataset_summary": {
@@ -1863,6 +1880,14 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
             "and HashFakeEmbeddingProvider."
         ),
     )
+    parser.add_argument(
+        "--fixture-snapshots",
+        action="store_true",
+        help=(
+            "Use curated t0/t1 dataset snapshots while still running real live LLM, "
+            "BGE embeddings, and DeBERTa NLI models (avoids GitHub API rate limits)."
+        ),
+    )
     parser.add_argument("--split", choices=("all", "dev", "test"), default="all")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--replay-dataset", type=Path, default=DEFAULT_REPLAY_PATH)
@@ -1881,6 +1906,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         report = run_benchmark(
             mode=args.mode,
             mock=args.mock,
+            use_fixture_snapshots=args.fixture_snapshots,
             dataset=args.dataset,
             split_filter=args.split,
             output_dir=args.output_dir,

@@ -20,34 +20,48 @@ Open **`http://127.0.0.1:8000`** to explore pre-loaded Pydantic, FastAPI, and Wi
 
 ---
 
-## Benchmark Status (Honest Numbers)
+## Benchmark Results (Real Models)
 
-TRUTHGRAPH ships a **95-case historical-replay benchmark** (60 real Pydantic/FastAPI release transitions + 35 Wikipedia revision pairs) and a **100-claim corruption suite** with hard negatives.
+Measured locally on a MacBook Air (CPU) using **`gemini-2.5-flash`**, **`MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli`**, and **`BAAI/bge-small-en-v1.5`** on the curated historical replay snapshots (`--dataset all --mode smoke --fixture-snapshots`: **100 `t0` claims** + **20 `t1` smoke replay cases** across Pydantic, FastAPI, and 5 Wikipedia pages). Full report: [docs/benchmark-scorecard-live.md](docs/benchmark-scorecard-live.md).
 
-### Offline Pipeline-Contract Run (`--dataset all --mode full --mock`)
+### 1. Hallucination Detection (`t0`, 100-claim corruption suite)
 
-> **Important caveat:** The table below uses deterministic scripted LLM responses, a lexical `MockNLIVerifier`, and `HashFakeEmbeddingProvider`. It verifies the **pipeline, diffing, lineage, noise filtering, lazy classification, and relative LLM call savings** — it is **not** a substitute for real DeBERTa + Gemini accuracy. In particular, the lexical stand-in scores `50/50` on fake/swapped claims and `25/25` on code claims, but only `1/25` on `true_paraphrase` claims. Run `--mode full` with `.[ml]` weights and your own LLM key in `.env` for live model scores.
+| Claim Type | Correct | Total | Accuracy |
+| :--- | ---: | ---: | ---: |
+| Fake / swapped claims (`invented_symbol`, `flag_swap`, `numeric_swap`, `partial_truth`, `wrong_version`) | 50 | 50 | **100.0%** |
+| Valid code claims (`supported_code_claim`) | 25 | 25 | **100.0%** |
+| Reworded true claims (`true_paraphrase`) | 25 | 25 | **100.0%** |
+| **Overall (`Precision` / `Recall` / `F1`)** | **100** | **100** | **1.000 / 1.000 / 1.000** |
 
-| Baseline | t1 Precision | t1 Recall | t1 F1 (95% CI) | Noise FPR | Repair Acc | t1 LLM Calls | Est. t1 Cost* |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Plain RAG** | 0.000 | 0.000 | 0.000 `[0.000, 0.000]` | 0.0% | 43.2% | 0 | \$0.000000 |
-| **Brute-Force LLM** | 1.000 | 1.000 | 1.000 `[1.000, 1.000]` | 0.0% | 97.9% | 149 | \$0.028513 |
-| **Citation-Lineage Only** | 0.561 | 0.593 | 0.577 `[0.462, 0.677]` | 100.0% | 74.7% | 57 | \$0.019578 |
-| **TRUTHGRAPH Full** | **1.000** | **0.963** | **0.981** `[0.947, 1.000]` | **0.0%** | **97.6%** | **74** | **\$0.020314** |
+* **False-premise probes caught:** `4 / 4`
+* **Local DeBERTa NLI latency (MacBook Air CPU):** p50 **`161.8 ms`**, p95 **`216.4 ms`**
 
-*\*Estimated at `gemini-2.5-flash` pricing (`$0.30/1M` input, `$2.50/1M` output); 1,000-resample bootstrap CIs, seed `42`.*
+### 2. Drift Detection & Cost (`t1`, 20 live smoke cases, 4 baselines)
 
-* **50.3% fewer t1 LLM calls** than Brute-Force LLM (`74` vs `149`).
-* **0.0% false positives on typo edits and heading moves/splits** (vs `100.0%` on Citation-Lineage Only).
-* **100% recall on `new_addition` (16/16) and `retroactive_correction` (6/6)** (vs `0%` on Citation-Lineage Only).
-* **Lazy `evolution vs correction` classifier:** `12/12` on historical cases, `0` LLM calls wasted on `current_state` answers.
+| Baseline | t1 Precision | t1 Recall | t1 F1 (95% CI) | Noise FPR | Repair Acc | t1 LLM Calls | t1 Cost* | NLI p50 / p95 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Plain RAG** | 0.000 | 0.000 | 0.000 `[0.000, 0.000]` | 0.0% | 45.0% | 0 | \$0.000000 | — |
+| **Brute-Force LLM** | 1.000 | 0.818 | 0.900 `[0.714, 1.000]` | 0.0% | 80.0% | 29 | \$0.010028 | 239.9 / 543.9 ms |
+| **Citation-Lineage Only** | 0.444 | 0.364 | 0.400 `[0.111, 0.640]` | 100.0% | 76.5% | 9 | \$0.004919 | 224.5 / 332.2 ms |
+| **TRUTHGRAPH Full** | **1.000** | **0.636** | **0.778** `[0.500, 0.947]` | **0.0%** | **78.6%** | **11** | **\$0.005295** | **206.7 / 251.2 ms** |
 
-Run live scoring with real DeBERTa-v3 + Gemini/OpenAI/Ollama:
+*\*Measured from Gemini `provider_usage_metadata` at `$0.30/1M` input and `$2.50/1M` output; 1,000-resample bootstrap CIs, seed `42`.*
+
+**Where TRUTHGRAPH wins:**
+* **62% fewer `t1` LLM calls** (`11` vs `29`) and **47% lower LLM cost** than Brute-Force LLM, with **1.000 precision** and **0.0% noise false positives** on typo edits and heading moves/splits (vs `100.0%` on Citation-Lineage Only).
+* **1.000 F1 on Wikipedia** (`8/8` cases, beating Brute-Force's `0.750` by catching `2/2` `retroactive_correction` cases via the lazy `evolution vs correction` classifier: `4/4` on historical cases, `0` wasted calls on `current_state`).
+
+**Where it loses (honest trade-off):**
+* Lower recall on GitHub code-API `deprecation_rename` (`0/2`) and `breaking_api` (`1/2`) compared to Brute-Force LLM (`1.000` recall on GitHub), because local DeBERTa-v3 NLI is conservative when an updated API section stays lexically close to the deprecated signature. Improving code-deprecation escalation is tracked in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Reproduce locally with real DeBERTa-v3 + Gemini/OpenAI/Ollama:
 
 ```bash
 .venv/bin/pip install -e ".[ml]"
 cp .env.example .env   # add GEMINI_API_KEY (or OPENAI_API_KEY / OLLAMA_BASE_URL)
-.venv/bin/python -m evals.runner --dataset all --mode full
+.venv/bin/python -m evals.runner --dataset all --mode smoke --fixture-snapshots
+# Full 95-case live run (slower on free-tier RPM limits):
+.venv/bin/python -m evals.runner --dataset all --mode full --fixture-snapshots
 ```
 
 ---
